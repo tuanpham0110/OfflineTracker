@@ -379,14 +379,23 @@
     // Reflection answers are saved 400 ms after typing stops. Answers typed but not yet
     // saved are tracked in dirtyRefl so a reload of state (tab shown again, another tab
     // saved) keeps them, and they are written at once when the page is hidden or closed.
-    let reflTimer = null;
+    // #reflect-saved shows the save state on screen only; screen readers hear it through
+    // #reflect-live, once when leaving an answer (not every 400 ms while typing), or at once on failure.
+    let reflTimer = null, savedUnannounced = false, failAnnounced = false;
     const dirtyRefl = new Set();
+    function announceRefl(msg) {
+        const live = $('#reflect-live');
+        live.textContent = '';
+        setTimeout(() => { live.textContent = msg; }, 50); // a changed text is announced even if equal to the last one
+    }
     function flushReflection() {
         if (!reflTimer && !dirtyRefl.size) return;
         clearTimeout(reflTimer); reflTimer = null;
         const ok = persist();
         dirtyRefl.clear();
         $('#reflect-saved').textContent = ok ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.';
+        if (ok) { savedUnannounced = true; failAnnounced = false; }
+        else if (!failAnnounced) { failAnnounced = true; savedUnannounced = false; announceRefl('Không lưu được câu trả lời vào bộ nhớ trình duyệt.'); }
     }
     function reloadState() {
         const cid = state.challenge && state.challenge.id;
@@ -404,6 +413,11 @@
         $('#reflect-saved').textContent = 'Đang lưu...';
         clearTimeout(reflTimer);
         reflTimer = setTimeout(flushReflection, 400);
+    });
+    $('#reflect-form').addEventListener('focusout', (e) => {
+        if (!e.target.closest('textarea')) return;
+        flushReflection();
+        if (savedUnannounced) { savedUnannounced = false; announceRefl('Đã lưu câu trả lời.'); }
     });
     $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
 
