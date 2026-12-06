@@ -1,32 +1,45 @@
 #!/usr/bin/env node
 // Usage: node tools/set-domain.mjs https://offline-tracker.netlify.app/
-// Writes the real public URL into the SEO tags (canonical, og:url, og:image),
+// Writes the real public URL into the SEO tags (canonical, og:url, og:image, JSON-LD url),
 // creates sitemap.xml and adds the Sitemap line to robots.txt.
+// The URL is validated with new URL() and escaped for each place it is written to.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { publicUrl, escHtml, escXml, jsonInScript } from './url.mjs';
 
-const raw = process.argv[2];
-if (!raw || !/^https:\/\//.test(raw) || /localhost|127\.0\.0\.1/.test(raw)) {
-    console.error('Cần URL công khai dạng https://… (không dùng localhost).');
+let base;
+try { base = publicUrl(process.argv[2], { base: true }); }
+catch (e) {
+    console.error(`${e.message}\nCần URL công khai dạng https://ten-mien/ (không dùng localhost).`);
     process.exit(1);
 }
-const base = raw.endsWith('/') ? raw : raw + '/';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const attr = escHtml(base);
 
 const indexPath = join(root, 'index.html');
 let html = readFileSync(indexPath, 'utf8');
-const block = `<!--canonical--><link rel="canonical" href="${base}">\n<meta property="og:url" content="${base}"><!--/canonical-->`;
-html = html.replace(/<!--canonical-->[\s\S]*?(<!--\/canonical-->|$)/m, (m) => (m.includes('<!--/canonical-->') ? block : block + m.replace('<!--canonical-->', '')));
-html = html.replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${base}og-image.jpg">`);
-html = html.replace(/"@type": "WebApplication",\n(\s*)("url": "[^"]*",\n\s*)?/, (m, sp) => `"@type": "WebApplication",\n${sp}"url": "${base}",\n${sp}`);
+// replacement callbacks (not strings), so "$&" or "$1" in a URL is never treated as a pattern
+const block = `<!--canonical--><link rel="canonical" href="${attr}">\n<meta property="og:url" content="${attr}"><!--/canonical-->`;
+// first run: replace the bare marker; later runs: replace the whole block written before
+html = html.includes('<!--/canonical-->')
+    ? html.replace(/<!--canonical-->[\s\S]*?<!--\/canonical-->/, () => block)
+    : html.replace('<!--canonical-->', () => block);
+html = html.replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${escHtml(base + 'og-image.jpg')}">`);
+html = html.replace(/"@type": "WebApplication",\n(\s*)("url": "(?:[^"\\]|\\.)*",\n\s*)?/, (m, sp) => `"@type": "WebApplication",\n${sp}"url": ${jsonInScript(base)},\n${sp}`);
 writeFileSync(indexPath, html);
 
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url><loc>${base}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
+    <url><loc>${escXml(base)}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
 </urlset>
 `);
-writeFileSync(join(root, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${base}sitemap.xml\n`);
-console.log(`Đã cập nhật canonical, og:url, og:image, sitemap.xml, robots.txt cho ${base}`);
+// keep any rules already in robots.txt; only (re)write the Sitemap line
+const robotsPath = join(root, 'robots.txt');
+let robots = 'User-agent: *\nAllow: /\n';
+try { robots = readFileSync(robotsPath, 'utf8'); } catch { /* no robots.txt yet */ }
+robots = robots.split(/\r?\n/).filter((l) => !/^\s*#?\s*Sitemap:/i.test(l)).join('\n').replace(/\n*$/, '\n');
+writeFileSync(robotsPath, `${robots}Sitemap: ${base}sitemap.xml\n`);
+console.log(`Đã cập nhật canonical, og:url, og:image, JSON-LD, sitemap.xml, robots.txt cho ${base}`);
+console.log('Nhớ chạy `npm run sync` rồi deploy lại (index.html đã đổi).');
