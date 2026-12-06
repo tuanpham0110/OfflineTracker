@@ -23,6 +23,21 @@
 
     function route() {
         let p = (location.hash || '').replace('#', '');
+        // An in-page anchor (#main from the skip link, #about, #rules…) is not a page:
+        // keep the page that owns it instead of falling back to the default page.
+        const target = !PAGES.includes(p) && p ? document.getElementById(p) : null;
+        if (target) {
+            const owner = target.closest('.page');
+            if (owner) {
+                pendingSection = owner === target ? null : p;
+                p = owner.dataset.page;
+                history.replaceState(null, '', '#' + p);
+            } else if (current) {
+                history.replaceState(null, '', '#' + current);
+                if (target.id === 'main') focusMain();
+                return;
+            }
+        }
         if (!PAGES.includes(p)) {
             const st = status();
             p = st === 'active' || st === 'scheduled' ? 'journey' : (st === 'done' && !state.challenge.summarySeen ? 'summary' : 'welcome');
@@ -53,6 +68,11 @@
         else location.hash = p;
     }
     let pendingSection = null, started = false;
+    function focusMain() {
+        const m = $('#main');
+        m.focus({ preventScroll: true });
+        m.scrollIntoView({ block: 'start' });
+    }
     function scrollToSection(id) {
         // wait a frame so a closing drawer/overflow change doesn't cancel the scroll
         setTimeout(() => doScroll(id), 60);
@@ -526,8 +546,9 @@
 
     // ---------- global click handling ----------
     document.addEventListener('click', async (e) => {
-        const t = e.target.closest('[data-action],[data-section],[data-view],[data-edit],[data-del]');
+        const t = e.target.closest('[data-skip],[data-action],[data-section],[data-view],[data-edit],[data-del]');
         if (!t) return;
+        if (t.hasAttribute('data-skip')) { e.preventDefault(); focusMain(); return; }
         if (t.dataset.section) {
             e.preventDefault();
             const page = (t.getAttribute('href') || '#' + current).replace('#', '');
