@@ -616,7 +616,9 @@
         const page = $('.page.is-active');
         if (!page || UI.anyDialogOpen()) return;
         const a = document.activeElement;
-        if (!force && a && a !== document.body && a.isConnected) return; // focus is still somewhere sensible
+        // focus is still somewhere sensible (a dialog that closed after its opener was removed
+        // can leave focus on its own, now hidden, close button)
+        if (!force && a && a !== document.body && a.isConnected && !a.closest('dialog')) return;
         let t = rowButton(page, id) || rowButton(page, neighbour);
         if (!t) {
             t = $('#recent-title, #timeline-title', page);
