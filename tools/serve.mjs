@@ -16,7 +16,7 @@ for (let i = 0; i < args.length; i++) {
     if (args[i] === '--host') host = args[++i] || host;
     else if (/^\d+$/.test(args[i])) port = Number(args[i]);
 }
-const security = JSON.parse(readFileSync(join(root, 'tools', 'headers.json'), 'utf8'));
+const security = { ...JSON.parse(readFileSync(join(root, 'tools', 'headers.json'), 'utf8')).security };
 delete security['Strict-Transport-Security'];
 security['Content-Security-Policy'] = security['Content-Security-Policy'].replace('; upgrade-insecure-requests', '');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml' };
