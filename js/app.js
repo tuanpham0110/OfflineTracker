@@ -159,7 +159,7 @@
         $('#flt-feel').innerHTML = opt(OT.FEELINGS, 'Tất cả cảm xúc');
         $('#flt-choice').innerHTML = opt(OT.CHOICES, 'Tất cả lựa chọn');
         $('#checkin-fields').innerHTML =
-            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint ci-ts-error"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p><p class="field__error" id="ci-ts-error">${icon('alert')}<span id="ci-ts-error-text"></span></p></div>` +
+            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p><p class="field__error" id="ci-ts-error">${icon('alert')}<span id="ci-ts-error-text"></span></p></div>` +
             UI.choiceGroup({ name: 'app', legend: 'Câu 1. Bạn muốn mở ứng dụng nào?', options: OT.APPS }) +
             UI.choiceGroup({ name: 'context', legend: 'Câu 2. Điều gì đang xảy ra lúc đó?', options: OT.CONTEXTS }) +
             UI.choiceGroup({ name: 'feeling', legend: 'Câu 3. Bạn đang cảm thấy thế nào?', options: OT.FEELINGS }) +

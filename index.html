@@ -45,9 +45,9 @@
 }
 </script>
 <script src="js/store.js?v=5d280d16" defer></script>
-<script src="js/ui.js?v=4c046efd" defer></script>
+<script src="js/ui.js?v=70c3f7cf" defer></script>
 <script src="js/export.js?v=ebc80575" defer></script>
-<script src="js/app.js?v=47b64178" defer></script>
+<script src="js/app.js?v=6087b912" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-skip>Bỏ qua tới nội dung chính</a>
@@ -190,12 +190,12 @@
                 <form class="card" id="setup-form" novalidate aria-describedby="setup-required">
                     <div class="alert alert--error" id="setup-errors" role="alert" tabindex="-1" hidden></div>
                     <p class="t-small t-muted" id="setup-required" style="margin-bottom:20px">Các mục có dấu <span class="req" aria-hidden="true">*</span> là bắt buộc.</p>
-                    <fieldset class="field" id="f-platforms" aria-describedby="e-platforms">
+                    <fieldset class="field" id="f-platforms">
                         <legend class="field__label">Nền tảng muốn tạm dừng <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips" id="platform-chips"></div>
                         <p class="field__error" id="e-platforms"><i data-icon="alert"></i>Hãy chọn ít nhất một nền tảng.</p>
                     </fieldset>
-                    <fieldset class="field" id="f-start" aria-describedby="e-start">
+                    <fieldset class="field" id="f-start">
                         <legend class="field__label">Thời gian bắt đầu <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips">
                             <label class="chip"><input type="radio" name="startMode" value="now" checked><span><i data-icon="check"></i>Bắt đầu ngay</span></label>
@@ -203,12 +203,12 @@
                         </div>
                         <div id="start-at-wrap" hidden style="margin-top:14px">
                             <label class="field__label" for="start-at">Thời điểm bắt đầu</label>
-                            <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start e-start">
+                            <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start">
                             <p class="field__hint" id="h-start">Trong vòng 7 ngày tới. Đồng hồ 24 giờ tự chạy từ lúc này.</p>
                         </div>
                         <p class="field__error" id="e-start"><i data-icon="alert"></i>Hãy chọn một thời điểm trong tương lai (tối đa 7 ngày tới).</p>
                     </fieldset>
-                    <fieldset class="field" id="f-hardest" aria-describedby="e-hardest">
+                    <fieldset class="field" id="f-hardest">
                         <legend class="field__label">Điều gì khiến bạn nghĩ mình sẽ khó rời xa mạng xã hội nhất? <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips chips--list" id="hardest-chips"></div>
                         <div id="hardest-other-wrap" hidden style="margin-top:10px">

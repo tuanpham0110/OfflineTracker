@@ -75,7 +75,7 @@
 
     // ---- Forms ----
     const choiceGroup = ({ name, legend, options, type = 'radio', list = false, required = true, checked = [] }) => `
-        <fieldset class="field" data-group="${name}" id="g-${name}" aria-describedby="ge-${name}">
+        <fieldset class="field" data-group="${name}" id="g-${name}">
             <legend class="field__label">${legend}${required ? ' <span class="req" aria-hidden="true">*</span>' : ''}</legend>
             <div class="chips ${list ? 'chips--list' : ''}">${options.map((o) => `<label class="chip"><input type="${type}" name="${name}" value="${esc(o.v)}"${checked.includes(o.v) ? ' checked' : ''}${required && type === 'radio' ? ' aria-required="true"' : ''}><span>${icon('check')}${esc(o.l)}</span></label>`).join('')}</div>
             <p class="field__error" id="ge-${name}">${icon('alert')}<span>Hãy chọn một đáp án.</span></p>
@@ -94,9 +94,23 @@
             inp.focus({ preventScroll: true });
         }));
     }
+    // Adds or removes one id in an aria-describedby list, keeping the others (e.g. a hint).
+    function describedBy(node, id, on) {
+        const ids = (node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+        if (on) ids.push(id);
+        if (ids.length) node.setAttribute('aria-describedby', ids.join(' ')); else node.removeAttribute('aria-describedby');
+    }
+    // The error text is linked with aria-describedby only while the field is invalid: a hidden
+    // element referenced there is still read out, so a permanent link would announce
+    // "Hãy chọn…" on every visit to a field that is fine.
     function markField(el, invalid) {
         el.classList.toggle('is-invalid', !!invalid);
         $$('input', el).forEach((i) => { if (invalid) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); });
+        const err = $('.field__error[id]', el);
+        if (!err) return;
+        const targets = $$('input, textarea, select', el).filter((i) => i.type !== 'radio' && i.type !== 'checkbox');
+        if (el.tagName === 'FIELDSET') targets.unshift(el);
+        targets.forEach((t) => describedBy(t, err.id, !!invalid));
     }
 
     function setLoading(btn, on, label) {
