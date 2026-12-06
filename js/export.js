@@ -68,6 +68,23 @@
         return out;
     }
 
+    // Shortens text to fit maxW, ending with "…" when something was cut.
+    function ellipsize(ctx, text, maxW) {
+        text = String(text);
+        if (ctx.measureText(text).width <= maxW) return text;
+        let s = text;
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+        return s.trimEnd() + '…';
+    }
+    // Wraps text into at most maxLines lines; when it does not fit, the last line ends with "…".
+    function clampLines(ctx, text, maxW, maxLines) {
+        const lines = wrap(ctx, text, maxW);
+        if (lines.length <= maxLines) return lines;
+        const out = lines.slice(0, maxLines);
+        out[maxLines - 1] = ellipsize(ctx, out[maxLines - 1] + ' ' + lines[maxLines], maxW);
+        return out;
+    }
+
     // ---------- shared summary numbers ----------
     function summaryData(state) {
         const c = state.challenge;
@@ -116,7 +133,7 @@
 
         let y = M + 400;
         font(x, 34, 600); x.fillStyle = C.deep;
-        for (const ln of wrap(x, 'Bạn vừa dành ' + (d.c.endedAt && d.dur < OT.DAY_MS - 60000 ? fmt.duration(d.dur) : '24 giờ') + ' để quan sát cách mình sử dụng mạng xã hội.', W - 2 * M)) { x.fillText(ln, M, y); y += 46; }
+        for (const ln of wrap(x, 'Bạn vừa dành ' + (OT.endedEarly(d.c) ? fmt.duration(d.dur) : '24 giờ') + ' để quan sát cách mình sử dụng mạng xã hội.', W - 2 * M)) { x.fillText(ln, M, y); y += 46; }
         y += 6;
         font(x, 24, 500); x.fillStyle = C.slate;
         x.fillText(`${fmt.dateTime(d.start)}  →  ${fmt.dateTime(d.end)}`, M, y);
@@ -138,8 +155,7 @@
             roundRect(x, gx, gy, gw, gh, 18); x.fill();
             const isText = i === 3;
             font(x, isText ? 44 : 96, 800); x.fillStyle = i === 0 ? C.white : C.deep;
-            let v = cell[0];
-            while (x.measureText(v).width > gw - 56 && v.length > 4) v = v.slice(0, -2) + '…';
+            const v = ellipsize(x, cell[0], gw - 56);
             x.fillText(v, gx + 28, gy + (isText ? 96 : 112));
             font(x, 24, 500); x.fillStyle = i === 0 ? C.white : C.slate;
             x.fillText(cell[1], gx + 28, gy + 155);
@@ -154,7 +170,7 @@
         for (const [k, v] of lines) {
             font(x, 22, 500); x.fillStyle = C.slate; x.fillText(k, M, y);
             font(x, 26, 700); x.fillStyle = C.deep;
-            let vv = v; while (x.measureText(vv).width > W - 2 * M - 400 && vv.length > 4) vv = vv.slice(0, -2) + '…';
+            const vv = ellipsize(x, v, W - 2 * M - 400);
             x.textAlign = 'right'; x.fillText(vv, W - M, y); x.textAlign = 'left';
             y += 18; x.fillStyle = C.soft; x.fillRect(M, y, W - 2 * M, 2); y += 40;
         }
@@ -284,7 +300,7 @@
         // info table
         const info = [
             ['Thời điểm bắt đầu', fmt.dateTime(d.start)],
-            ['Thời điểm kết thúc', fmt.dateTime(d.end) + (d.c.endedAt && d.c.endedAt < d.c.endAt ? ' (kết thúc sớm)' : '')],
+            ['Thời điểm kết thúc', fmt.dateTime(d.end) + (OT.endedEarly(d.c) ? ' (kết thúc sớm)' : '')],
             ['Tổng thời gian thử thách', fmt.duration(d.dur)],
             ['Nền tảng tạm dừng', d.platforms],
             ['Dự đoán điều khó nhất', d.hardest || '—'],
@@ -317,7 +333,7 @@
             pg.x.fillStyle = i === 0 ? C.blue : C.ice; roundRect(pg.x, tx, ty, tw, th, 14); pg.x.fill();
             const isNum = i < 3;
             font(pg.x, isNum ? 64 : 28, 800); pg.x.fillStyle = i === 0 ? C.white : C.deep;
-            const lines = wrap(pg.x, t[0], tw - 40).slice(0, 2);
+            const lines = clampLines(pg.x, t[0], tw - 40, 2);
             lines.forEach((ln, j) => pg.x.fillText(ln, tx + 22, ty + (isNum ? 76 : 50 + j * 34)));
             let ls = 19; font(pg.x, ls, 500);
             while (pg.x.measureText(t[1]).width > tw - 40 && ls > 14) { ls--; font(pg.x, ls, 500); }

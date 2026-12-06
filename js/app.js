@@ -361,7 +361,7 @@
             return;
         }
         const end = OT.endOf(c), dur = end - c.startAt, s = OT.stats(state.checkins);
-        const early = c.endedAt && c.endedAt < c.endAt;
+        const early = OT.endedEarly(c);
         $('#sum-lead').textContent = early
             ? `Bạn vừa dành ${fmt.duration(dur)} để quan sát cách mình sử dụng mạng xã hội. Mỗi khoảng thời gian đều đáng được nhìn lại.`
             : 'Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.';
