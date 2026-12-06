@@ -380,6 +380,7 @@ body.has-fab { padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset
 /* 5.20 Banner, footer, privacy note */
 .banner { display: none; background: var(--deep); color: var(--white); font-size: var(--fs-sm); text-align: center; padding: 10px var(--gutter); }
 .banner.is-on { display: block; }
+.banner .linklike { color: inherit; font-weight: 700; margin-left: var(--s2); min-height: 32px; }
 .note { display: flex; gap: var(--s3); align-items: flex-start; font-size: var(--fs-sm); color: var(--ink-2); }
 .note svg { width: 20px; height: 20px; flex: none; color: var(--blue); margin-top: 2px; }
 .site-footer { border-top: var(--line); padding-block: var(--s8) var(--s10); font-size: var(--fs-sm); }

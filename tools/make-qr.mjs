@@ -7,10 +7,12 @@ import { deflateSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encode, toSVGPath } from './qr.mjs';
+import { publicUrl, escXml } from './url.mjs';
 
-const url = process.argv[2];
-if (!url || !/^https:\/\//.test(url) || /localhost|127\.0\.0\.1/.test(url)) {
-    console.error('Cần một URL công khai bắt đầu bằng https:// (không dùng localhost).\nVí dụ: node tools/make-qr.mjs https://offline-tracker.netlify.app/');
+let url;
+try { url = publicUrl(process.argv[2]); }
+catch (e) {
+    console.error(`${e.message}\nCần một URL công khai bắt đầu bằng https://\nVí dụ: node tools/make-qr.mjs https://offline-tracker.netlify.app/`);
     process.exit(1);
 }
 const out = process.argv[3] || join(dirname(fileURLToPath(import.meta.url)), '..', 'qr');
@@ -25,7 +27,7 @@ const path = toSVGPath(qr.modules, QUIET);
 // 1) QR SVG
 const qrSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="1024" height="1024" shape-rendering="crispEdges">
     <title>OFFLINE TRACKER – SCAN TO START</title>
-    <desc>${url}</desc>
+    <desc>${escXml(url)}</desc>
     <rect width="${n}" height="${n}" fill="${WHITE}"/>
     <path d="${path}" fill="${BLUE}"/>
 </svg>\n`;
@@ -71,7 +73,7 @@ const ticks = Array.from({ length: 24 }, (_, i) => {
 }).join('');
 const poster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
     <title>OFFLINE TRACKER – SCAN TO START YOUR 24H JOURNEY</title>
-    <desc>QR encodes: ${url}</desc>
+    <desc>QR encodes: ${escXml(url)}</desc>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@500;700;800&amp;display=swap');
         text { font-family: 'Open Sans', 'Segoe UI', Arial, sans-serif; }
@@ -91,7 +93,7 @@ const poster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" 
     <text x="${W / 2}" y="${qy + qrBox + 220}" text-anchor="middle" font-size="38" font-weight="500" fill="${DEEP}">“Thử tạm rời xa mạng xã hội trong 24 giờ</text>
     <text x="${W / 2}" y="${qy + qrBox + 272}" text-anchor="middle" font-size="38" font-weight="500" fill="${DEEP}">và ghi lại câu chuyện của bạn.”</text>
     <rect x="${M}" y="${H - M - 70}" width="${W - 2 * M}" height="2" fill="#BFDBFE"/>
-    <text x="${M}" y="${H - M - 18}" font-size="26" font-weight="500" fill="${SLATE}">${shortUrl.length > 60 ? shortUrl.slice(0, 57) + '…' : shortUrl}</text>
+    <text x="${M}" y="${H - M - 18}" font-size="26" font-weight="500" fill="${SLATE}">${escXml(shortUrl.length > 60 ? shortUrl.slice(0, 57) + '…' : shortUrl)}</text>
     <text x="${W - M}" y="${H - M - 18}" text-anchor="end" font-size="26" font-weight="700" fill="${BLUE}">Không cần tài khoản · Dữ liệu ở trên máy bạn</text>
 </svg>\n`;
 writeFileSync(join(out, 'offline-tracker-qr-poster.svg'), poster);

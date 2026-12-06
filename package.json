@@ -6,7 +6,10 @@
     "type": "module",
     "scripts": {
         "start": "node tools/serve.mjs 5173",
-        "qr": "node tools/make-qr.mjs"
+        "sync": "node tools/sync.mjs",
+        "sync:check": "node tools/sync.mjs --check",
+        "qr": "node tools/make-qr.mjs",
+        "domain": "node tools/set-domain.mjs"
     },
     "engines": { "node": ">=18" }
 }
