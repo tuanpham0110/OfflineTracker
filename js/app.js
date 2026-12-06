@@ -238,7 +238,7 @@
         }
         const multiDay = new Set(list.map((e) => fmt.dayKey(e.ts))).size > 1;
         box.innerHTML = `<ul class="entries">${list.slice(0, 6).map((e) => entry(e, { showDay: multiDay })).join('')}</ul>` +
-            (list.length > 6 ? `<p class="t-small t-muted" style="margin-top:12px">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
+            (list.length > 6 ? `<p class="t-small t-muted mt-12">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
     }
 
     // live timer — always derived from saved timestamps
@@ -315,6 +315,7 @@
                 <div class="card is-wide"><h2 class="card__title">Số lần check-in theo khung giờ</h2>${UI.cols(OT.WINDOWS.map((w) => ({ n: win[w.v] || 0, label: w.l, title: w.long })), 'Biểu đồ số lần check-in theo khung 3 giờ: ' + OT.WINDOWS.map((w) => `${w.long} ${win[w.v] || 0} lần`).join(', '))}</div>
                 <div class="card"><h2 class="card__title">Cảm xúc</h2>${UI.bars(OT.FEELINGS.map((o) => ({ label: o.l, n: s.topFeeling.counts[o.v] || 0 })))}</div>
                 <div class="card"><h2 class="card__title">Nền tảng được nhắc đến</h2>${UI.bars(OT.APPS.map((o) => ({ label: o.l, n: s.topApp.counts[o.v] || 0 })))}</div>`;
+            UI.sizeCharts($('#log-charts'));
         }
         renderTimeline();
     }

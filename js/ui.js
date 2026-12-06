@@ -60,16 +60,23 @@
         `<div class="empty"><div class="empty__icon">${icon(ic)}</div><p class="empty__title">${esc(title)}</p>${text ? `<p class="empty__text">${esc(text)}</p>` : ''}${action}</div>`;
 
     const state = ({ icon: ic, title, text, actions }) =>
-        `<div class="state"><div class="empty__icon">${icon(ic)}</div><h1 class="t-h1">${esc(title)}</h1><p class="t-lead" style="margin:12px auto 0">${esc(text)}</p><div class="btn-group">${actions}</div></div>`;
+        `<div class="state"><div class="empty__icon">${icon(ic)}</div><h1 class="t-h1">${esc(title)}</h1><p class="t-lead">${esc(text)}</p><div class="btn-group">${actions}</div></div>`;
 
     const bars = (rows) => {
         const max = Math.max(1, ...rows.map((r) => r.n));
-        return `<div class="bars">${rows.map((r) => `<div class="bars__r"><span class="bars__l" title="${esc(r.label)}">${esc(r.label)}</span><span class="bars__t"><i style="width:${(r.n / max) * 100}%"></i></span><span class="bars__n">${r.n}</span></div>`).join('')}</div>`;
+        return `<div class="bars">${rows.map((r) => `<div class="bars__r"><span class="bars__l" title="${esc(r.label)}">${esc(r.label)}</span><span class="bars__t"><i data-w="${(r.n / max) * 100}"></i></span><span class="bars__n">${r.n}</span></div>`).join('')}</div>`;
     };
+
+    // Bar lengths come in data-w / data-h and are set through the CSSOM once the markup is in
+    // the page: inline style="" attributes would need 'unsafe-inline' in the CSP.
+    function sizeCharts(root) {
+        $$('[data-w]', root).forEach((el) => { el.style.width = el.dataset.w + '%'; });
+        $$('[data-h]', root).forEach((el) => { el.style.height = el.dataset.h + '%'; });
+    }
 
     const cols = (rows, aria) => {
         const max = Math.max(1, ...rows.map((r) => r.n));
-        return `<div class="cols" role="img" aria-label="${esc(aria)}">${rows.map((r) => `<div class="cols__c"><span class="cols__n">${r.n || ''}</span><span class="cols__b ${r.n ? '' : 'is-zero'}" style="height:${r.n ? (r.n / max) * 100 : 1}%" title="${esc(r.title)}: ${r.n}"></span></div>`).join('')}</div>` +
+        return `<div class="cols" role="img" aria-label="${esc(aria)}">${rows.map((r) => `<div class="cols__c"><span class="cols__n">${r.n || ''}</span><span class="cols__b ${r.n ? '' : 'is-zero'}" data-h="${r.n ? (r.n / max) * 100 : 1}" title="${esc(r.title)}: ${r.n}"></span></div>`).join('')}</div>` +
             `<div class="cols__labels" aria-hidden="true">${rows.map((r) => `<span>${esc(r.label)}</span>`).join('')}</div>`;
     };
 
@@ -177,5 +184,5 @@
         });
     }
 
-    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, choiceGroup, errorSummary, scrollBehavior, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
+    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, sizeCharts, choiceGroup, errorSummary, scrollBehavior, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
 })();
