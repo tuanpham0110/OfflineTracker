@@ -71,8 +71,13 @@
     const label = (list, v) => (list.find((o) => o.v === v) || { l: '—' }).l;
 
     // ---- Storage ----
+    const CORRUPT_PREFIX = KEY + ':corrupt:';
     let memory = null;
     let persistent = true;
+    // Set when the saved JSON could not be read: { backupKey, at }. While the backup
+    // could not be written, saving is refused so the unreadable original is never overwritten.
+    let corrupted = null;
+    let readOnly = false;
 
     function blank() {
         return { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' } };
@@ -114,19 +119,46 @@
     }
 
     function load() {
+        let raw;
         try {
-            const raw = window.localStorage.getItem(KEY);
+            raw = window.localStorage.getItem(KEY);
             persistent = true;
-            if (!raw) return memory || blank();
-            return sanitize(JSON.parse(raw));
         } catch (e) {
+            // storage blocked (private mode, sandboxed frame, disabled cookies)
             persistent = false;
             return memory || blank();
         }
+        if (!raw) return memory || blank();
+        let parsed;
+        try { parsed = JSON.parse(raw); } catch (e) { return quarantine(raw); }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return quarantine(raw);
+        return sanitize(parsed);
+    }
+
+    // Unreadable data: copy it to its own key before anything can overwrite it.
+    function quarantine(raw) {
+        const backupKey = CORRUPT_PREFIX + Date.now();
+        try {
+            window.localStorage.setItem(backupKey, raw);
+            window.localStorage.removeItem(KEY);
+            corrupted = { backupKey, at: Date.now() };
+        } catch (e) {
+            corrupted = { backupKey: null, at: Date.now(), raw };
+            readOnly = true;
+        }
+        return memory || blank();
+    }
+
+    // Raw text of the unreadable data, for the user to download.
+    function backup() {
+        if (!corrupted) return null;
+        if (corrupted.raw != null) return corrupted.raw;
+        try { return window.localStorage.getItem(corrupted.backupKey); } catch (e) { return null; }
     }
 
     function save(data) {
         memory = data;
+        if (readOnly) { persistent = false; return false; }
         try {
             window.localStorage.setItem(KEY, JSON.stringify(data));
             persistent = true;
@@ -137,9 +169,16 @@
         }
     }
 
+    // "Delete all data" also removes backups of unreadable data.
     function wipe() {
         memory = null;
-        try { window.localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+        corrupted = null;
+        readOnly = false;
+        try {
+            const ls = window.localStorage;
+            ls.removeItem(KEY);
+            for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && k.startsWith(CORRUPT_PREFIX)) ls.removeItem(k); }
+        } catch (e) { /* storage blocked: nothing persisted to remove */ }
     }
 
     function probe() {
@@ -200,7 +239,10 @@
 
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
-        label, load, save, wipe, probe, uid, blank, sanitize, endOf, status, stats,
+        label, load, save, wipe, probe, uid, blank, sanitize, endOf, status, stats, backup,
         isPersistent: () => persistent,
+        // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
+        corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
+        dismissCorruption: () => { if (!readOnly) corrupted = null; },
     };
 })();

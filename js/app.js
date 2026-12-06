@@ -9,12 +9,31 @@
     let state = OT.load();
     const now = () => Date.now();
     const status = () => OT.status(state.challenge, now());
+    // storage banner: "storage blocked" (static text in index.html) or "saved data unreadable"
+    const banner = $('#storage-banner');
+    const BLOCKED_TEXT = banner.textContent;
+    let storageFailed = !OT.probe();
+    function updateBanner() {
+        const bad = OT.corruption();
+        if (bad) {
+            const text = bad.backupKey
+                ? 'Không đọc được nhật ký đã lưu trước đó trên trình duyệt này. Bản gốc đã được sao lưu riêng và không bị ghi đè.'
+                : 'Không đọc được nhật ký đã lưu và không sao lưu được bản gốc, nên trang tạm ngừng lưu để tránh ghi đè. Hãy tải bản gốc về trước.';
+            banner.innerHTML = `<span>${esc(text)}</span> <button type="button" class="linklike" data-action="download-backup">Tải bản gốc</button>` +
+                (bad.backupKey ? ' <button type="button" class="linklike" data-action="dismiss-banner">Ẩn thông báo</button>' : '');
+            banner.classList.add('is-on');
+            return;
+        }
+        banner.textContent = BLOCKED_TEXT;
+        banner.classList.toggle('is-on', storageFailed);
+    }
     function persist() {
         const ok = OT.save(state);
-        $('#storage-banner').classList.toggle('is-on', !ok);
+        storageFailed = !ok;
+        updateBanner();
         return ok;
     }
-    if (!OT.probe()) $('#storage-banner').classList.add('is-on');
+    updateBanner();
 
     // ---------- navigation: pages, breadcrumb, drawer ----------
     const PAGES = ['welcome', 'journey', 'log', 'summary'];
@@ -572,8 +591,14 @@
             go('welcome', 'setup'); UI.toast('Sẵn sàng cho một hành trình mới.');
         } else if (a === 'wipe') {
             if (!await UI.confirm('Xóa toàn bộ dữ liệu?', 'Mọi hành trình, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
-            OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm();
+            OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm(); updateBanner();
             go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
+        } else if (a === 'download-backup') {
+            const raw = OT.backup();
+            if (!raw) { UI.toast('Không tìm thấy bản gốc để tải.', { type: 'error' }); return; }
+            report(await OT.exporter.deliver(`offline-tracker-ban-goc-${fmt.dayKey(now())}.txt`, new Blob([raw], { type: 'text/plain' })), 'bản gốc');
+        } else if (a === 'dismiss-banner') {
+            OT.dismissCorruption(); updateBanner();
         } else if (a === 'export-pdf') doExport('pdf', t);
         else if (a === 'export-png') doExport('png', t);
         else if (a === 'export-json') doExport('json', t);
