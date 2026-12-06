@@ -62,6 +62,15 @@
             ]
         },
         {
+            "source": "/og-image.jpg",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=604800"
+                }
+            ]
+        },
+        {
             "source": "/sw.js",
             "headers": [
                 {
@@ -71,7 +80,7 @@
             ]
         },
         {
-            "source": "/",
+            "source": "/index.html",
             "headers": [
                 {
                     "key": "Cache-Control",
@@ -80,7 +89,7 @@
             ]
         },
         {
-            "source": "/index.html",
+            "source": "/",
             "headers": [
                 {
                     "key": "Cache-Control",
