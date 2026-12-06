@@ -164,7 +164,8 @@
         openDialog(d);
         return new Promise((resolve) => {
             let settled = false;
-            const done = (v) => { if (settled) return; settled = true; $('#cf-yes').onclick = null; $('#cf-no').onclick = null; closeDialog(d); resolve(v); };
+            // resolve once the dialog is really closed, so the caller's focus changes are not undone by it
+            const done = (v) => { if (settled) return; settled = true; $('#cf-yes').onclick = null; $('#cf-no').onclick = null; closeDialog(d).then(() => resolve(v)); };
             d.addEventListener('close', () => done(false), { once: true });
             $('#cf-yes').onclick = () => done(true);
             $('#cf-no').onclick = () => done(false);

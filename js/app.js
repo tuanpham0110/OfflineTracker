@@ -566,7 +566,7 @@
                 return;
             }
             const note = $('#ci-note').value.trim().slice(0, 500);
-            const wasEditing = !!editingId;
+            const wasEditing = !!editingId, editedId = editingId;
             if (wasEditing) {
                 const it = state.checkins.find((x) => x.id === editingId);
                 if (!it) {
@@ -586,10 +586,36 @@
             if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
             else UI.toast(wasEditing ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
             await closing;
+            if (wasEditing) focusEntry(editedId);
         } finally {
             saving = false; btn.disabled = false;
         }
     });
+
+    // ---------- focus after a list change ----------
+    // Editing, deleting or restoring a check-in re-renders the lists, which removes the button
+    // that had focus (and the one a closing dialog would return focus to); focus then falls back
+    // to <body>. Put it back on the same row, else its neighbour, else the list heading.
+    const rowButton = (page, id) => (id ? $$('[data-view]', page).find((b) => b.dataset.view === id) : null);
+    function focusEntry(id, neighbour, force) {
+        const page = $('.page.is-active');
+        if (!page || UI.anyDialogOpen()) return;
+        const a = document.activeElement;
+        if (!force && a && a !== document.body && a.isConnected) return; // focus is still somewhere sensible
+        let t = rowButton(page, id) || rowButton(page, neighbour);
+        if (!t) {
+            t = $('#recent-title, #timeline-title', page);
+            if (t) t.setAttribute('tabindex', '-1');
+        }
+        if (t) t.focus();
+    }
+    // The row shown after (else before) this one in the current page, to take focus if it goes.
+    function neighbourOf(id) {
+        const page = $('.page.is-active'); if (!page) return null;
+        const ids = $$('[data-view]', page).map((b) => b.dataset.view);
+        const i = ids.indexOf(id);
+        return i < 0 ? null : ids[i + 1] || ids[i - 1] || null;
+    }
 
     // ---------- detail / delete ----------
     let detailId = null;
@@ -610,11 +636,14 @@
         const e = state.checkins[idx];
         if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
         const cid = state.challenge && state.challenge.id;
+        const next = neighbourOf(id);
         state.checkins.splice(idx, 1); persist(); renderAll();
+        focusEntry(null, next);
         UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => {
             // only restore into the same journey (not one started or wiped in the meantime)
             if (!state.challenge || state.challenge.id !== cid) { UI.toast('Không thể hoàn tác vì hành trình đã thay đổi.', { type: 'info' }); return; }
             if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); }
+            focusEntry(e.id, null, true); // the toast button that had focus is being hidden
             UI.toast('Đã khôi phục bản ghi.');
         } } });
     }
