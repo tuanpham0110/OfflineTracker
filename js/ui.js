@@ -119,7 +119,7 @@
         t.setAttribute('role', opts.type === 'error' ? 'alert' : 'status');
         $('#toast-icon').innerHTML = icon(opts.type === 'error' ? 'alert' : opts.type === 'info' ? 'info' : 'check');
         $('#toast-text').textContent = msg;
-        if (opts.action) { b.hidden = false; b.textContent = opts.action.label; b.onclick = () => { opts.action.run(); hideToast(); }; }
+        if (opts.action) { b.hidden = false; b.textContent = opts.action.label; b.onclick = () => { hideToast(); opts.action.run(); }; } // hide first so a toast shown by run() stays visible
         else { b.hidden = true; b.onclick = null; }
         t.classList.add('is-on');
         clearTimeout(toastTimer);
