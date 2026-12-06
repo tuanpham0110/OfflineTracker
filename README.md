@@ -70,7 +70,8 @@ js/ui.js                Component dùng chung: icon, stat, fact, empty, state, b
                         choiceGroup, errorSummary, setLoading, toast, dialog, confirm
 js/export.js            Định dạng ngày giờ, xuất ảnh PNG, PDF (tự dựng, không thư viện), JSON
 js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư
-sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng
+fonts/                  Open Sans (woff2 latin + vietnamese) và giấy phép OFL
+sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng (kể cả font, ngay từ lần đầu)
 404.html, robots.txt, og-image.jpg     SEO
 netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…), cache — SINH TỰ ĐỘNG, đừng sửa tay
 tools/                  headers.json (nguồn duy nhất của header), sync.mjs (version + sinh file header),
@@ -80,7 +81,7 @@ qr/                     File QR và poster
 
 ## Chuẩn giao diện
 
-- **Font:** Open Sans (Google Fonts CDN, `display=swap`), 1 họ chữ, thang cỡ cố định `--fs-xs … --fs-3xl`.
+- **Font:** Open Sans tự host trong `fonts/` (variable font, trục độ đậm 400–800, subset `latin` + `vietnamese`, khoảng 64KB, giấy phép SIL OFL 1.1 trong `fonts/OFL.txt`), `font-display: swap`, 1 họ chữ, thang cỡ cố định `--fs-xs … --fs-3xl`. Không tải gì từ máy chủ bên thứ ba.
 - **Màu:** chỉ 6 mã trong brief, khai báo ở `:root`.
 - **Khoảng cách:** lưới 4px (`--s1 … --s16`), vùng chạm tối thiểu 44–48px.
 - **Thiết kế di động ở 390px**, kiểm tra thêm 360px, 768px, 1366px: không có thanh cuộn ngang.
@@ -90,7 +91,7 @@ qr/                     File QR và poster
 
 - HTTPS tự bật trên Netlify/Vercel; `Strict-Transport-Security` buộc trình duyệt luôn dùng HTTPS.
 - `Content-Security-Policy` chỉ cho chạy script của chính site (không script inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
-- Không cookie, không analytics, không gửi dữ liệu ra ngoài; ghi chú người dùng luôn được escape trước khi hiển thị.
+- Không cookie, không analytics, không gửi dữ liệu ra ngoài: mọi tài nguyên (kể cả font) đều nằm trên cùng tên miền, CSP chỉ cho phép `'self'`; ghi chú người dùng luôn được escape trước khi hiển thị.
 - Script `defer`, CSS/JS có `?v=<hash nội dung>` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
 
 ### Version tài nguyên và header
@@ -109,7 +110,7 @@ Lệnh chạy lại nhiều lần cho cùng kết quả; `npm run sync:check` kh
 - **Câu hỏi check-in, cảm xúc, hoàn cảnh, gợi ý hoạt động thay thế, câu hỏi phản tư:** sửa các mảng `APPS`, `CONTEXTS`, `FEELINGS`, `CHOICES`, `ALTERNATIVES`, `REFLECTIONS` ở đầu `js/store.js`. Giữ nguyên giá trị `v` của mục đã có để dữ liệu cũ vẫn khớp; chỉ đổi `l` (nhãn hiển thị).
 - **Văn bản trang (tiêu đề, quy tắc, mô tả):** sửa trực tiếp trong `index.html`.
 - **Màu:** biến `--blue`, `--deep`, `--ice`, `--soft`, `--slate` trong `css/styles.css`; màu của file xuất nằm ở hằng `C` trong `js/export.js`.
-- **Font:** đường dẫn Google Fonts trong `index.html`, biến `--font` (CSS) và `FAMILY` (js/export.js).
+- **Font:** khối `@font-face` đầu `css/styles.css` (file trong `fonts/`), thẻ `preload` trong `index.html`, danh sách `SHELL` trong `sw.js`, biến `--font` (CSS) và `FAMILY` (js/export.js). File font được cache 1 năm (`immutable`): khi thay font, hãy đặt tên file mới.
 - **Thời lượng thử thách:** `DAY_MS` trong `js/store.js`.
 - Sau khi sửa file, chạy `npm run sync` để cập nhật `?v=` và `CACHE` (không sửa tay) để người dùng cũ nhận bản mới.
 

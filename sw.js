@@ -1,11 +1,11 @@
 /* OFFLINE TRACKER service worker — caches the app shell so it opens without a connection.
    Journal data never passes through here: it stays in the browser's localStorage.
    CACHE and the ?v= values below are written by `npm run sync` (tools/sync.mjs): do not edit them by hand. */
-const CACHE = 'offline-tracker-92e08469db';
+const CACHE = 'offline-tracker-b82bb31830';
 const SHELL = [
     './',
     './index.html',
-    './css/styles.css?v=293263de',
+    './css/styles.css?v=12104eee',
     './js/store.js?v=c0a67a5d',
     './js/ui.js?v=4c046efd',
     './js/export.js?v=6f961001',
@@ -14,6 +14,10 @@ const SHELL = [
     './icons/icon.svg',
     './icons/icon-192.png',
     './icons/icon-512.png',
+    './icons/icon-maskable-512.png',
+    './icons/apple-touch-icon.png',
+    './fonts/open-sans-latin-wght.woff2',
+    './fonts/open-sans-vietnamese-wght.woff2',
     './404.html',
 ];
 // After this long without an answer, a navigation is served from the cached shell (if any).
@@ -55,13 +59,7 @@ self.addEventListener('fetch', (e) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
 
-    // Google Fonts: stale-while-revalidate (the CSS link has no crossorigin, so it may be opaque)
-    if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-        const { network, stored } = fetchAndStore(req, req, (res) => res.ok || res.type === 'opaque');
-        e.waitUntil(stored);
-        e.respondWith(caches.match(req).then((hit) => hit || network));
-        return;
-    }
+    // Everything the app uses is on this origin (fonts are self-hosted).
     if (url.origin !== self.location.origin) return;
 
     // Pages: network first. Only a successful HTML response for the app shell URL may replace
