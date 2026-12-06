@@ -4,7 +4,7 @@
      icon()        any line icon
      stat()        5.12 Stats          fact()     5.12 Facts
      empty()       5.15 Empty state    state()    6 State page
-     entry()       5.14 Log entries    bars()/cols()  5.13 Charts
+     bars()/cols() 5.13 Charts         (entry(), 5.14 Log entries, is in app.js)
      choiceGroup() 5.9/5.10 Form field with chips
      errorSummary() 5.11 Alerts        setLoading() 5.5 Buttons
      toast(), dialog helpers, confirm  5.17/5.18 */
