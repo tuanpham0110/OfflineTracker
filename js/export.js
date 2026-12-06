@@ -188,21 +188,44 @@
     // A4 at 150 dpi
     const PW = 1240, PH = 1754, PM = 110;
 
+    // Lays out the journal on ONE canvas: when a page is full it is encoded to JPEG right away
+    // (synchronous toDataURL) and the canvas is cleared for the next page, so memory stays at a
+    // single page (~8.7 MB) however long the journal is (iOS Safari limits total canvas memory).
+    // A dry pass ({ dry: true }) runs the same layout on a 1×1 canvas only to count the pages,
+    // so every footer can say "Trang i/n" as soon as its page is finished.
     class Pager {
-        constructor() { this.pages = []; this.add(); }
+        constructor({ dry = false, total = 0, stamp = '' } = {}) {
+            this.dry = dry; this.total = total; this.stamp = stamp; this.count = 0; this.jpgs = [];
+            this.cv = document.createElement('canvas');
+            this.cv.width = dry ? 1 : PW; this.cv.height = dry ? 1 : PH;
+            this.x = this.cv.getContext('2d');
+            this.add();
+        }
         add() {
-            const cv = document.createElement('canvas');
-            cv.width = PW; cv.height = PH;
-            const x = cv.getContext('2d');
+            if (this.count) this.flush();
+            this.count++;
+            const x = this.x;
+            x.textAlign = 'left'; x.textBaseline = 'alphabetic'; spacing(x, 0);
             x.fillStyle = C.white; x.fillRect(0, 0, PW, PH);
-            x.textBaseline = 'alphabetic';
-            this.pages.push(cv); this.x = x; this.y = PM;
-            if (this.pages.length > 1) {
+            this.y = PM;
+            if (this.count > 1) {
                 font(x, 20, 800); spacing(x, 3); x.fillStyle = C.blue; x.fillText('OFFLINE TRACKER', PM, PM - 30); spacing(x, 0);
                 x.fillStyle = C.soft; x.fillRect(PM, PM - 14, PW - 2 * PM, 2);
                 this.y = PM + 30;
             }
         }
+        // footer + encode the finished page
+        flush() {
+            if (this.dry) return;
+            const x = this.x;
+            x.fillStyle = C.soft; x.fillRect(PM, PH - PM + 20, PW - 2 * PM, 2);
+            font(x, 17, 500); x.fillStyle = C.slate; x.textAlign = 'left'; spacing(x, 0);
+            x.fillText('OFFLINE TRACKER · 24 HOURS, YOUR STORY. · Xuất ngày ' + this.stamp, PM, PH - PM + 52);
+            x.textAlign = 'right'; x.fillText(`Trang ${this.count}/${this.total}`, PW - PM, PH - PM + 52); x.textAlign = 'left';
+            this.jpgs.push(jpegBytes(this.cv));
+        }
+        // last page: encode it and release the canvas memory
+        finish() { this.flush(); this.cv.width = 0; this.cv.height = 0; return this.jpgs; }
         room(h) { if (this.y + h > PH - PM - 30) this.add(); }
         text(str, o) {
             o = Object.assign({ size: 24, weight: 400, color: C.slate, lh: 1.5, indent: 0, after: 0, maxW: PW - 2 * PM }, o || {});
@@ -221,10 +244,33 @@
         gap(h) { this.y += h; }
     }
 
+    function jpegBytes(cv) {
+        const url = cv.toDataURL('image/jpeg', 0.9);
+        if (!url.startsWith('data:image/jpeg')) throw new Error('JPEG encoding not supported');
+        const bin = atob(url.slice(url.indexOf(',') + 1));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+
     async function journalPDF(state) {
         await fontsReady();
         const d = summaryData(state);
-        const pg = new Pager();
+        const stamp = fmt.date(Date.now());
+        const dry = new Pager({ dry: true });
+        drawJournal(dry, state, d);
+        let total = dry.count, pg;
+        // the layout is deterministic, but if the real pass ever needs another page, redo it with the right total
+        for (let attempt = 0; attempt < 2; attempt++) {
+            pg = new Pager({ total, stamp });
+            drawJournal(pg, state, d);
+            if (pg.count === total) break;
+            pg.finish(); total = pg.count;
+        }
+        return buildPDF(pg.finish(), PW, PH);
+    }
+
+    function drawJournal(pg, state, d) {
         const x = pg.x;
 
         // cover header
@@ -319,19 +365,6 @@
             pg.text(a || '(Chưa trả lời)', { size: 22, color: a ? C.slate : C.soft, lh: 1.55, after: 22 });
         });
 
-        // footers
-        const n = pg.pages.length;
-        pg.pages.forEach((cv, i) => {
-            const fx = cv.getContext('2d');
-            fx.fillStyle = C.soft; fx.fillRect(PM, PH - PM + 20, PW - 2 * PM, 2);
-            font(fx, 17, 500); fx.fillStyle = C.slate; fx.textAlign = 'left';
-            fx.fillText('OFFLINE TRACKER · 24 HOURS, YOUR STORY. · Xuất ngày ' + fmt.date(Date.now()), PM, PH - PM + 52);
-            fx.textAlign = 'right'; fx.fillText(`Trang ${i + 1}/${n}`, PW - PM, PH - PM + 52); fx.textAlign = 'left';
-        });
-
-        const jpgs = [];
-        for (const cv of pg.pages) jpgs.push(new Uint8Array(await (await toBlob(cv, 'image/jpeg', 0.9)).arrayBuffer()));
-        return buildPDF(jpgs, PW, PH);
     }
 
     // Minimal PDF 1.4 writer: one full-page JPEG per page.
