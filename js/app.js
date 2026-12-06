@@ -285,7 +285,12 @@
         }
     }
     function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { state = OT.load(); renderAll(); } });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushReflection();
+        else { reloadState(); renderAll(); }
+    });
+    window.addEventListener('pagehide', flushReflection);
+    window.addEventListener('beforeunload', flushReflection);
 
     // ---------- 03 log ----------
     function renderLog() {
@@ -371,13 +376,34 @@
             UI.fact('Bạn từng dự đoán khó nhất', c.hardest === 'other' ? (c.hardestOther || 'Khác') : OT.label(OT.HARDEST, c.hardest), true);
         $$('#reflect-form textarea').forEach((ta) => { if (document.activeElement !== ta) ta.value = state.reflection[ta.dataset.q] || ''; });
     }
+    // Reflection answers are saved 400 ms after typing stops. Answers typed but not yet
+    // saved are tracked in dirtyRefl so a reload of state (tab shown again, another tab
+    // saved) keeps them, and they are written at once when the page is hidden or closed.
     let reflTimer = null;
+    const dirtyRefl = new Set();
+    function flushReflection() {
+        if (!reflTimer && !dirtyRefl.size) return;
+        clearTimeout(reflTimer); reflTimer = null;
+        const ok = persist();
+        dirtyRefl.clear();
+        $('#reflect-saved').textContent = ok ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.';
+    }
+    function reloadState() {
+        const cid = state.challenge && state.challenge.id;
+        const keep = {};
+        dirtyRefl.forEach((k) => { keep[k] = state.reflection[k]; });
+        state = OT.load();
+        if (!dirtyRefl.size) return;
+        if (state.challenge && state.challenge.id === cid) { Object.assign(state.reflection, keep); flushReflection(); }
+        else { clearTimeout(reflTimer); reflTimer = null; dirtyRefl.clear(); } // journey replaced elsewhere: drop stale answers
+    }
     $('#reflect-form').addEventListener('input', (e) => {
         const ta = e.target.closest('textarea'); if (!ta) return;
         state.reflection[ta.dataset.q] = ta.value;
+        dirtyRefl.add(ta.dataset.q);
         $('#reflect-saved').textContent = 'Đang lưu...';
         clearTimeout(reflTimer);
-        reflTimer = setTimeout(() => { $('#reflect-saved').textContent = persist() ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.'; }, 400);
+        reflTimer = setTimeout(flushReflection, 400);
     });
     $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
 
@@ -610,7 +636,7 @@
         UI.errorSummary($('#setup-errors'), []);
     }
 
-    window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { state = OT.load(); lastStatus = null; renderAll(); } });
+    window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { reloadState(); lastStatus = null; renderAll(); } });
 
     function reveal() {
         const els = $$('.reveal');
