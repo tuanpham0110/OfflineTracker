@@ -469,7 +469,9 @@
         $('#ci-progress').style.width = (n / 4) * 100 + '%';
         $('#ci-submit').textContent = editingId ? 'LƯU THAY ĐỔI' : n === 4 ? 'LƯU CHECK-IN' : `LƯU CHECK-IN (${n}/4)`;
     }
+    let saving = false;
     function openCheckin(id) {
+        if (saving) return; // the sheet is still closing after a save
         const st = status();
         if (!id && st !== 'active') {
             if (st === 'none') { UI.toast('Hãy bắt đầu hành trình trước khi check-in.', { type: 'info' }); go('welcome', 'setup'); }
@@ -513,26 +515,55 @@
         UI.errorSummary($('#ci-errors'), errors, errors.length ? `Còn ${errors.length} câu chưa chọn` : '');
         return { ok: !errors.length, vals, errors };
     }
-    $('#checkin-form').addEventListener('submit', (e) => {
+    $('#checkin-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (saving) return; // double click / double Enter while the sheet is closing
         const v = validateCheckin();
         if (!v.ok) { $('#checkin-body').scrollTop = 0; $('#ci-errors').focus({ preventScroll: true }); return; }
-        const note = $('#ci-note').value.trim().slice(0, 500);
-        if (editingId) {
-            const it = state.checkins.find((x) => x.id === editingId);
-            if (it) {
+        const dlg = $('#dlg-checkin'), btn = $('#ci-submit');
+        saving = true; btn.disabled = true;
+        try {
+            const st = status();
+            if (!editingId && st !== 'active') {
+                // the journey ended (or was removed in another tab) while the sheet was open
+                const closing = UI.closeDialog(dlg);
+                if (st === 'done' && !state.challenge.summarySeen) {
+                    // do the end-of-journey hand-off here, so tick() does not replace this message with its own toast
+                    state.challenge.summarySeen = true; persist();
+                    UI.toast('Hành trình đã kết thúc nên lần ghi nhận này không được lưu. Cùng nhìn lại 24 giờ của bạn nhé.', { type: 'info' });
+                    go('summary');
+                } else {
+                    renderAll();
+                    UI.toast(st === 'done' ? 'Hành trình đã kết thúc nên lần ghi nhận này không được lưu.' : 'Hiện không có hành trình nào đang diễn ra nên lần ghi nhận này không được lưu.', { type: 'info' });
+                }
+                await closing;
+                return;
+            }
+            const note = $('#ci-note').value.trim().slice(0, 500);
+            const wasEditing = !!editingId;
+            if (wasEditing) {
+                const it = state.checkins.find((x) => x.id === editingId);
+                if (!it) {
+                    const closing = UI.closeDialog(dlg); renderAll();
+                    UI.toast('Bản ghi này không còn trong nhật ký (có thể đã bị xóa ở tab khác).', { type: 'error' });
+                    await closing;
+                    return;
+                }
                 Object.assign(it, v.vals, { note, updatedAt: now() });
                 const ts = new Date($('#ci-ts').value).getTime();
                 if (Number.isFinite(ts) && ts <= now() + 60000) it.ts = ts;
+            } else {
+                state.checkins.push({ id: OT.uid(), ts: now(), ...v.vals, note, createdAt: now(), updatedAt: null });
             }
-        } else {
-            state.checkins.push({ id: OT.uid(), ts: now(), ...v.vals, note, createdAt: now(), updatedAt: null });
+            const ok = persist();
+            const closing = UI.closeDialog(dlg);
+            renderAll();
+            if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
+            else UI.toast(wasEditing ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
+            await closing;
+        } finally {
+            saving = false; btn.disabled = false;
         }
-        const ok = persist();
-        UI.closeDialog($('#dlg-checkin'));
-        renderAll();
-        if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
-        else UI.toast(editingId ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
     });
 
     // ---------- detail / delete ----------
