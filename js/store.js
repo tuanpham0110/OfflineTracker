@@ -69,6 +69,8 @@
     ];
 
     const label = (list, v) => (list.find((o) => o.v === v) || { l: '—' }).l;
+    // keep a stored value only if it is one of the known options
+    const pick = (list, v, fallback) => (list.some((o) => o.v === v) ? v : fallback);
 
     // ---- Storage ----
     const CORRUPT_PREFIX = KEY + ':corrupt:';
@@ -91,7 +93,7 @@
             b.challenge = {
                 id: String(c.id || uid()),
                 platforms: Array.isArray(c.platforms) ? c.platforms.filter((p) => PLATFORMS.some((o) => o.v === p)) : [],
-                hardest: typeof c.hardest === 'string' ? c.hardest : '',
+                hardest: pick(HARDEST, c.hardest, ''),
                 hardestOther: typeof c.hardestOther === 'string' ? c.hardestOther.slice(0, 200) : '',
                 startAt: c.startAt,
                 endAt: c.endAt,
@@ -105,8 +107,8 @@
                 .filter((x) => x && typeof x === 'object' && x.id && Number.isFinite(x.ts))
                 .map((x) => ({
                     id: String(x.id), ts: x.ts,
-                    app: String(x.app || 'unknown'), context: String(x.context || 'other'),
-                    feeling: String(x.feeling || 'other'), choice: String(x.choice || 'resisted'),
+                    app: pick(APPS, x.app, 'unknown'), context: pick(CONTEXTS, x.context, 'other'),
+                    feeling: pick(FEELINGS, x.feeling, 'other'), choice: pick(CHOICES, x.choice, 'resisted'),
                     note: typeof x.note === 'string' ? x.note.slice(0, 1000) : '',
                     createdAt: Number.isFinite(x.createdAt) ? x.createdAt : x.ts,
                     updatedAt: Number.isFinite(x.updatedAt) ? x.updatedAt : null,
