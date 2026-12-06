@@ -1,0 +1,4 @@
+OFFLINE TRACKER – SCAN TO START
+URL được mã hóa trong QR: https://claude.ai/artifact/7e4ViLGoiHemLdPEEwRStd
+QR version 4, mức sửa lỗi M, mask 2, 33×33 module + vùng trắng 4 module mỗi cạnh.
+Màu: #2563EB trên nền #FFFFFF.

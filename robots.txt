@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+# Sitemap: được thêm tự động khi chạy  node tools/set-domain.mjs https://ten-mien-cua-ban/

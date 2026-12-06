@@ -1,0 +1,12 @@
+{
+  "name": "offline-tracker",
+  "version": "1.0.0",
+  "description": "OFFLINE TRACKER – 24 HOURS, YOUR STORY. Nhật ký 24 giờ không mạng xã hội của tạp chí OFFLINE.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs 5173",
+    "qr": "node tools/make-qr.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
