@@ -384,28 +384,7 @@
     }
 
     // ---------- delivering a file ----------
-    // Inside the Claude artifact viewer, downloads go through its `downloads` capability;
-    // on a normal host (Vercel/Netlify) a regular <a download> is used.
-    let dlPromise = null;
-    function claudeDownloads() {
-        if (!window.claude || typeof window.claude.use !== 'function') return Promise.resolve(null);
-        if (!dlPromise) dlPromise = Promise.resolve(window.claude.use('downloads')).catch(() => null);
-        return dlPromise;
-    }
-    claudeDownloads();
-
     async function deliver(filename, blob) {
-        const dl = await claudeDownloads();
-        if (dl) {
-            try { await dl.save({ filename, data: blob }); return 'saved'; }
-            catch (e) {
-                const code = e && e.code;
-                if (code === 'declined') return 'declined';
-                if (code === 'rate_limited') return 'busy';
-                if (code === 'host_unavailable') return 'host';
-                // other codes: fall through to a plain download
-            }
-        }
         try {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

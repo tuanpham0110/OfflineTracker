@@ -646,8 +646,6 @@
     function report(res, what) {
         if (res === 'saved') UI.toast(`Đã tải ${what}.`);
         else if (res === 'declined') UI.toast('Đã hủy tải xuống.', { type: 'info' });
-        else if (res === 'busy') UI.toast('Đang có một yêu cầu tải xuống, hãy thử lại sau giây lát.', { type: 'info' });
-        else if (res === 'host') UI.toast('Ứng dụng này chưa hỗ trợ lưu file. Hãy mở trang bằng trình duyệt.', { type: 'error' });
         else UI.toast('Trình duyệt chặn tải xuống. Hãy thử trình duyệt khác.', { type: 'error' });
     }
 
@@ -729,5 +727,4 @@
     loop();
     registerSW();
     watchCta();
-    window.__OT_APP = { getState: () => state, renderAll };
 })();
