@@ -34,6 +34,7 @@
     --deep: #1E3A8A;
     --ice: #EFF6FF;
     --soft: #BFDBFE;
+    --control: rgba(30, 58, 138, .6);    /* deep at 60%: outline of inputs and chips, ≥3:1 on white and ice (WCAG 1.4.11) */
     --white: #FFFFFF;
     --slate: #334155;
     --ink-2: rgba(51, 65, 85, .78);       /* slate, secondary text (AA on white) */
@@ -248,7 +249,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .field__error svg { width: 18px; height: 18px; color: var(--deep); flex: none; }
 .field.is-invalid .field__error { display: flex; }
 .field.is-invalid .chip span, .field.is-invalid .input { border-color: var(--deep); border-width: 2px; }
-.input, .textarea, .select { width: 100%; min-height: var(--tap); padding: 12px 14px; border: 1.5px solid var(--soft); border-radius: var(--r-sm); background: var(--white); font-size: 16px; transition: border-color .2s, box-shadow .2s; }
+.input, .textarea, .select { width: 100%; min-height: var(--tap); padding: 12px 14px; border: 1.5px solid var(--control); border-radius: var(--r-sm); background: var(--white); font-size: 16px; transition: border-color .2s, box-shadow .2s; }
 .textarea { min-height: 112px; resize: vertical; line-height: 1.55; }
 .input:focus, .textarea:focus, .select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px var(--soft); }
 .select { appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
@@ -259,7 +260,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .chips--list { flex-direction: column; align-items: stretch; }
 .chip { position: relative; display: block; }
 .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.chip span { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1.5px solid var(--soft); border-radius: var(--r-pill); background: var(--white); font-size: 15px; font-weight: 500; color: var(--slate); line-height: 1.35; transition: background .15s, border-color .15s, color .15s; user-select: none; }
+.chip span { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 16px; border: 1.5px solid var(--control); border-radius: var(--r-pill); background: var(--white); font-size: 15px; font-weight: 500; color: var(--slate); line-height: 1.35; transition: background .15s, border-color .15s, color .15s; user-select: none; }
 .chips--list .chip span { border-radius: var(--r-sm); }
 .chip span svg { width: 16px; height: 16px; display: none; flex: none; }
 .chip:hover span { border-color: var(--blue); }
