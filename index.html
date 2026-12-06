@@ -32,17 +32,17 @@
 <link rel="stylesheet" href="css/styles.css?v=2">
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "OFFLINE TRACKER",
-  "alternateName": "24 HOURS, YOUR STORY.",
-  "description": "Nhật ký tự quan sát trong thử thách 24 giờ tạm rời mạng xã hội của tạp chí OFFLINE.",
-  "inLanguage": "vi",
-  "applicationCategory": "LifestyleApplication",
-  "operatingSystem": "Web",
-  "isAccessibleForFree": true,
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND" },
-  "publisher": { "@type": "Organization", "name": "Tạp chí OFFLINE" }
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "OFFLINE TRACKER",
+    "alternateName": "24 HOURS, YOUR STORY.",
+    "description": "Nhật ký tự quan sát trong thử thách 24 giờ tạm rời mạng xã hội của tạp chí OFFLINE.",
+    "inLanguage": "vi",
+    "applicationCategory": "LifestyleApplication",
+    "operatingSystem": "Web",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "VND" },
+    "publisher": { "@type": "Organization", "name": "Tạp chí OFFLINE" }
 }
 </script>
 <script src="js/store.js?v=2" defer></script>
@@ -56,469 +56,469 @@
 
 <!-- ============ HEADER ============ -->
 <header class="site-header">
-  <div class="site-header__in">
-    <a class="brand" href="#welcome" aria-label="OFFLINE TRACKER – về trang Bắt đầu">
-      <span class="brand__mark" aria-hidden="true">24H</span>
-      <span>OFFLINE TRACKER<span class="brand__tag">24 HOURS, YOUR STORY.</span></span>
-    </a>
-    <a class="timer-chip" id="timer-chip" href="#journey"><i data-icon="clock"></i><span class="sr-only">Thời gian còn lại:</span><span id="timer-chip-time">--:--:--</span></a>
-    <nav class="desk-nav" aria-label="Các bước chính">
-      <a href="#welcome" data-nav="welcome"><span class="n">01</span>Bắt đầu</a>
-      <a href="#journey" data-nav="journey"><span class="n">02</span>Hành trình</a>
-      <a href="#log" data-nav="log"><span class="n">03</span>Nhật ký</a>
-      <a href="#summary" data-nav="summary"><span class="n">04</span>Tổng kết</a>
-    </nav>
-    <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-controls="drawer" aria-expanded="false" aria-label="Mở menu"><i data-icon="menu"></i></button>
-  </div>
+    <div class="site-header__in">
+        <a class="brand" href="#welcome" aria-label="OFFLINE TRACKER – về trang Bắt đầu">
+            <span class="brand__mark" aria-hidden="true">24H</span>
+            <span>OFFLINE TRACKER<span class="brand__tag">24 HOURS, YOUR STORY.</span></span>
+        </a>
+        <a class="timer-chip" id="timer-chip" href="#journey"><i data-icon="clock"></i><span class="sr-only">Thời gian còn lại:</span><span id="timer-chip-time">--:--:--</span></a>
+        <nav class="desk-nav" aria-label="Các bước chính">
+            <a href="#welcome" data-nav="welcome"><span class="n">01</span>Bắt đầu</a>
+            <a href="#journey" data-nav="journey"><span class="n">02</span>Hành trình</a>
+            <a href="#log" data-nav="log"><span class="n">03</span>Nhật ký</a>
+            <a href="#summary" data-nav="summary"><span class="n">04</span>Tổng kết</a>
+        </nav>
+        <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-controls="drawer" aria-expanded="false" aria-label="Mở menu"><i data-icon="menu"></i></button>
+    </div>
 </header>
 
 <div class="crumbbar">
-  <div class="crumbbar__in">
-    <nav class="crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li><a href="#welcome">Trang chủ</a></li>
-        <li><span aria-current="page" id="crumb-current">Bắt đầu</span></li>
-      </ol>
-    </nav>
-    <div class="stepmeter" aria-label="Tiến độ các bước">
-      <span id="step-label">Bước 1/4</span>
-      <span class="stepmeter__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <div class="crumbbar__in">
+        <nav class="crumbs" aria-label="Breadcrumb">
+            <ol>
+                <li><a href="#welcome">Trang chủ</a></li>
+                <li><span aria-current="page" id="crumb-current">Bắt đầu</span></li>
+            </ol>
+        </nav>
+        <div class="stepmeter" aria-label="Tiến độ các bước">
+            <span id="step-label">Bước 1/4</span>
+            <span class="stepmeter__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </div>
     </div>
-  </div>
 </div>
 
 <!-- ============ DRAWER MENU ============ -->
 <div class="drawer" id="drawer" aria-hidden="true">
-  <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
-    <div class="drawer__head">
-      <h2 class="t-h3" id="drawer-title">Menu</h2>
-      <button class="icon-btn" type="button" data-drawer-close aria-label="Đóng menu"><i data-icon="x"></i></button>
+    <div class="drawer__panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+        <div class="drawer__head">
+            <h2 class="t-h3" id="drawer-title">Menu</h2>
+            <button class="icon-btn" type="button" data-drawer-close aria-label="Đóng menu"><i data-icon="x"></i></button>
+        </div>
+        <div class="drawer__body">
+            <div class="drawer__group">
+                <p class="drawer__title">Hành trình của bạn</p>
+                <ul class="navlist">
+                    <li><a href="#welcome" data-nav="welcome"><span class="n">01</span><span>Bắt đầu<small>Giới thiệu, quy tắc, thiết lập</small></span></a></li>
+                    <li><a href="#journey" data-nav="journey"><span class="n">02</span><span>Hành trình 24 giờ<small id="drawer-journey-sub">Đồng hồ và check-in nhanh</small></span></a></li>
+                    <li><a href="#log" data-nav="log"><span class="n">03</span><span>Nhật ký trải nghiệm<small>Thống kê, biểu đồ, dòng thời gian</small></span></a></li>
+                    <li><a href="#summary" data-nav="summary"><span class="n">04</span><span>Tổng kết 24 giờ<small>Phản tư và tải nhật ký</small></span></a></li>
+                </ul>
+            </div>
+            <div class="drawer__group">
+                <p class="drawer__title">Tìm hiểu</p>
+                <ul class="navlist">
+                    <li><a href="#welcome" data-section="about"><i data-icon="info"></i>24 giờ offline là gì?</a></li>
+                    <li><a href="#welcome" data-section="rules"><i data-icon="list"></i>Quy tắc tham gia</a></li>
+                    <li><a href="#welcome" data-section="setup"><i data-icon="play"></i>Thiết lập thử thách</a></li>
+                    <li><a href="#log" data-section="data"><i data-icon="lock"></i>Dữ liệu &amp; quyền riêng tư</a></li>
+                </ul>
+            </div>
+        </div>
+        <p class="drawer__foot">Không cần tài khoản. Nhật ký chỉ lưu trên trình duyệt này.</p>
     </div>
-    <div class="drawer__body">
-      <div class="drawer__group">
-        <p class="drawer__title">Hành trình của bạn</p>
-        <ul class="navlist">
-          <li><a href="#welcome" data-nav="welcome"><span class="n">01</span><span>Bắt đầu<small>Giới thiệu, quy tắc, thiết lập</small></span></a></li>
-          <li><a href="#journey" data-nav="journey"><span class="n">02</span><span>Hành trình 24 giờ<small id="drawer-journey-sub">Đồng hồ và check-in nhanh</small></span></a></li>
-          <li><a href="#log" data-nav="log"><span class="n">03</span><span>Nhật ký trải nghiệm<small>Thống kê, biểu đồ, dòng thời gian</small></span></a></li>
-          <li><a href="#summary" data-nav="summary"><span class="n">04</span><span>Tổng kết 24 giờ<small>Phản tư và tải nhật ký</small></span></a></li>
-        </ul>
-      </div>
-      <div class="drawer__group">
-        <p class="drawer__title">Tìm hiểu</p>
-        <ul class="navlist">
-          <li><a href="#welcome" data-section="about"><i data-icon="info"></i>24 giờ offline là gì?</a></li>
-          <li><a href="#welcome" data-section="rules"><i data-icon="list"></i>Quy tắc tham gia</a></li>
-          <li><a href="#welcome" data-section="setup"><i data-icon="play"></i>Thiết lập thử thách</a></li>
-          <li><a href="#log" data-section="data"><i data-icon="lock"></i>Dữ liệu &amp; quyền riêng tư</a></li>
-        </ul>
-      </div>
-    </div>
-    <p class="drawer__foot">Không cần tài khoản. Nhật ký chỉ lưu trên trình duyệt này.</p>
-  </div>
 </div>
 
 <main id="main" tabindex="-1">
 
 <!-- ================= 01 WELCOME ================= -->
 <section class="page" id="page-welcome" data-page="welcome" aria-labelledby="welcome-title">
-  <div class="hero">
-    <div class="wrap hero__grid">
-      <div>
-        <p class="hero__brand">OFFLINE TRACKER</p>
-        <h1 class="t-display hero__title" id="welcome-title">24 HOURS, YOUR STORY.</h1>
-        <p class="hero__q">“Bạn đã bao giờ cầm điện thoại lên mà không thực sự biết mình định làm gì chưa?”</p>
-        <p class="t-lead hero__lead">Thử dành 24 giờ tạm rời xa TikTok, Instagram và Facebook. Không phải để biến mất khỏi thế giới số, mà để quan sát cách bạn đang sống cùng nó.</p>
-        <div class="btn-group">
-          <a class="btn btn--lg" href="#welcome" data-section="setup"><span>BẮT ĐẦU THỬ THÁCH</span><i data-icon="arrow"></i></a>
-          <a class="btn btn--lg btn--secondary" href="#welcome" data-section="about">TÌM HIỂU CÁCH THỨC</a>
+    <div class="hero">
+        <div class="wrap hero__grid">
+            <div>
+                <p class="hero__brand">OFFLINE TRACKER</p>
+                <h1 class="t-display hero__title" id="welcome-title">24 HOURS, YOUR STORY.</h1>
+                <p class="hero__q">“Bạn đã bao giờ cầm điện thoại lên mà không thực sự biết mình định làm gì chưa?”</p>
+                <p class="t-lead hero__lead">Thử dành 24 giờ tạm rời xa TikTok, Instagram và Facebook. Không phải để biến mất khỏi thế giới số, mà để quan sát cách bạn đang sống cùng nó.</p>
+                <div class="btn-group">
+                    <a class="btn btn--lg" href="#welcome" data-section="setup"><span>BẮT ĐẦU THỬ THÁCH</span><i data-icon="arrow"></i></a>
+                    <a class="btn btn--lg btn--secondary" href="#welcome" data-section="about">TÌM HIỂU CÁCH THỨC</a>
+                </div>
+                <div class="alert alert--info hero__resume" id="resume" hidden>
+                    <i data-icon="clock"></i>
+                    <div><strong id="resume-title">Bạn đang có một hành trình đang diễn ra.</strong><span id="resume-sub"></span>
+                        <div style="margin-top:10px"><a class="btn" href="#journey">Tiếp tục hành trình</a></div></div>
+                </div>
+            </div>
+            <div class="dial" aria-hidden="true">
+                <svg viewBox="0 0 400 400" id="dial-svg" width="400" height="400"></svg>
+                <div class="dial__label"><div><div class="dial__big">24<span>H</span></div><div class="dial__cap">KHÔNG MẠNG XÃ HỘI</div></div></div>
+            </div>
         </div>
-        <div class="alert alert--info hero__resume" id="resume" hidden>
-          <i data-icon="clock"></i>
-          <div><strong id="resume-title">Bạn đang có một hành trình đang diễn ra.</strong><span id="resume-sub"></span>
-            <div style="margin-top:10px"><a class="btn" href="#journey">Tiếp tục hành trình</a></div></div>
+        <div class="wrap" style="margin-top:28px">
+            <nav class="toc" aria-label="Trên trang này">
+                <a href="#welcome" data-section="about">24 giờ offline là gì?</a>
+                <a href="#welcome" data-section="rules">Quy tắc tham gia</a>
+                <a href="#welcome" data-section="setup">Thiết lập thử thách</a>
+            </nav>
         </div>
-      </div>
-      <div class="dial" aria-hidden="true">
-        <svg viewBox="0 0 400 400" id="dial-svg" width="400" height="400"></svg>
-        <div class="dial__label"><div><div class="dial__big">24<span>H</span></div><div class="dial__cap">KHÔNG MẠNG XÃ HỘI</div></div></div>
-      </div>
     </div>
-    <div class="wrap" style="margin-top:28px">
-      <nav class="toc" aria-label="Trên trang này">
-        <a href="#welcome" data-section="about">24 giờ offline là gì?</a>
-        <a href="#welcome" data-section="rules">Quy tắc tham gia</a>
-        <a href="#welcome" data-section="setup">Thiết lập thử thách</a>
-      </nav>
-    </div>
-  </div>
 
-  <section class="band band--ice" id="about" aria-labelledby="about-title">
-    <div class="wrap split">
-      <div>
-        <p class="kicker">Thử thách</p>
-        <h2 class="t-h1" id="about-title" style="margin-top:8px">24 GIỜ OFFLINE LÀ GÌ?</h2>
-      </div>
-      <div class="about">
-        <p>Trong 24 giờ, bạn tạm ngưng sử dụng các nền tảng mạng xã hội đã chọn. Điện thoại vẫn được sử dụng cho học tập, công việc, liên lạc và các tình huống cần thiết.</p>
-        <p>Trong thời gian này, hãy ghi lại những lúc bạn muốn mở mạng xã hội, cảm xúc xuất hiện và cách bạn lựa chọn sử dụng khoảng thời gian đó.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="band" id="rules" aria-labelledby="rules-title">
-    <div class="wrap">
-      <p class="kicker">Quy tắc tham gia</p>
-      <h2 class="t-h1" id="rules-title" style="margin-top:8px">Bốn điều cần nhớ</h2>
-      <ol class="rules">
-        <li class="card rule reveal"><span class="rule__no" aria-hidden="true">01</span><div><h3 class="rule__title">Tạm dừng mạng xã hội</h3><p>Chọn những nền tảng bạn muốn tạm ngưng trong 24 giờ: TikTok, Facebook, Instagram.</p></div></li>
-        <li class="card rule reveal"><span class="rule__no" aria-hidden="true">02</span><div><h3 class="rule__title">Giữ điện thoại cho những việc cần thiết</h3><p>Bạn vẫn có thể sử dụng điện thoại để liên lạc, học tập, làm việc, tra cứu thông tin và xử lý tình huống khẩn cấp.</p></div></li>
-        <li class="card rule reveal"><span class="rule__no" aria-hidden="true">03</span><div><h3 class="rule__title">Ghi nhận những lần muốn mở ứng dụng</h3><p>Mỗi khi có ý định mở mạng xã hội, hãy check-in và ghi lại trải nghiệm của mình.</p></div></li>
-        <li class="card rule reveal"><span class="rule__no" aria-hidden="true">04</span><div><h3 class="rule__title">Không cần hoàn hảo</h3><p>Nếu bạn lỡ mở mạng xã hội, hãy ghi nhận trung thực. Đây là trải nghiệm tự quan sát, không phải một bài kiểm tra thành tích.</p></div></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="band band--ice" id="setup" aria-labelledby="setup-title">
-    <div class="wrap split">
-      <div class="stack">
-        <p class="kicker">Thiết lập</p>
-        <h2 class="t-h1" id="setup-title">Chuẩn bị cho 24 giờ của bạn</h2>
-        <p class="t-lead">Không cần tài khoản, email hay số điện thoại. Mọi ghi nhận được lưu ngay trên thiết bị này.</p>
-        <p class="note" id="privacy"><i data-icon="lock"></i><span>Website không theo dõi điện thoại và không thể biết bạn có mở ứng dụng nào hay không. Nhật ký chỉ gồm những gì bạn tự ghi lại.</span></p>
-      </div>
-      <div>
-        <form class="card" id="setup-form" novalidate aria-describedby="setup-required">
-          <div class="alert alert--error" id="setup-errors" role="alert" tabindex="-1" hidden></div>
-          <p class="t-small t-muted" id="setup-required" style="margin-bottom:20px">Các mục có dấu <span class="req" aria-hidden="true">*</span> là bắt buộc.</p>
-          <fieldset class="field" id="f-platforms" aria-describedby="e-platforms">
-            <legend class="field__label">Nền tảng muốn tạm dừng <span class="req" aria-hidden="true">*</span></legend>
-            <div class="chips" id="platform-chips"></div>
-            <p class="field__error" id="e-platforms"><i data-icon="alert"></i>Hãy chọn ít nhất một nền tảng.</p>
-          </fieldset>
-          <fieldset class="field" id="f-start" aria-describedby="e-start">
-            <legend class="field__label">Thời gian bắt đầu <span class="req" aria-hidden="true">*</span></legend>
-            <div class="chips">
-              <label class="chip"><input type="radio" name="startMode" value="now" checked><span><i data-icon="check"></i>Bắt đầu ngay</span></label>
-              <label class="chip"><input type="radio" name="startMode" value="later"><span><i data-icon="check"></i>Chọn thời điểm bắt đầu</span></label>
+    <section class="band band--ice" id="about" aria-labelledby="about-title">
+        <div class="wrap split">
+            <div>
+                <p class="kicker">Thử thách</p>
+                <h2 class="t-h1" id="about-title" style="margin-top:8px">24 GIỜ OFFLINE LÀ GÌ?</h2>
             </div>
-            <div id="start-at-wrap" hidden style="margin-top:14px">
-              <label class="field__label" for="start-at">Thời điểm bắt đầu</label>
-              <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start e-start">
-              <p class="field__hint" id="h-start">Trong vòng 7 ngày tới. Đồng hồ 24 giờ tự chạy từ lúc này.</p>
+            <div class="about">
+                <p>Trong 24 giờ, bạn tạm ngưng sử dụng các nền tảng mạng xã hội đã chọn. Điện thoại vẫn được sử dụng cho học tập, công việc, liên lạc và các tình huống cần thiết.</p>
+                <p>Trong thời gian này, hãy ghi lại những lúc bạn muốn mở mạng xã hội, cảm xúc xuất hiện và cách bạn lựa chọn sử dụng khoảng thời gian đó.</p>
             </div>
-            <p class="field__error" id="e-start"><i data-icon="alert"></i>Hãy chọn một thời điểm trong tương lai (tối đa 7 ngày tới).</p>
-          </fieldset>
-          <fieldset class="field" id="f-hardest" aria-describedby="e-hardest">
-            <legend class="field__label">Điều gì khiến bạn nghĩ mình sẽ khó rời xa mạng xã hội nhất? <span class="req" aria-hidden="true">*</span></legend>
-            <div class="chips chips--list" id="hardest-chips"></div>
-            <div id="hardest-other-wrap" hidden style="margin-top:10px">
-              <label class="sr-only" for="hardest-other">Điều khác</label>
-              <input class="input" id="hardest-other" maxlength="120" placeholder="Viết ngắn điều của bạn...">
-            </div>
-            <p class="field__error" id="e-hardest"><i data-icon="alert"></i>Hãy chọn một dự đoán.</p>
-          </fieldset>
-          <div class="field">
-            <button class="btn btn--lg btn--block" type="submit"><span>XÁC NHẬN VÀ BẮT ĐẦU 24H</span><i data-icon="arrow"></i></button>
-          </div>
-        </form>
-        <div class="card" id="setup-locked" hidden>
-          <div class="stack">
-            <h3 class="t-h2" id="locked-title">Bạn đang có một hành trình.</h3>
-            <p id="locked-text">Hành trình hiện tại vẫn được lưu trên thiết bị này.</p>
-            <div class="btn-group">
-              <a class="btn" href="#journey" id="locked-go">Đi tới hành trình</a>
-              <button class="btn btn--secondary" type="button" data-action="new-journey">Bắt đầu hành trình mới</button>
-            </div>
-          </div>
         </div>
-      </div>
-    </div>
-  </section>
+    </section>
 
-  <div class="wrap band--tight"><nav class="pager" aria-label="Bước tiếp theo"><a class="is-next" href="#journey"><span><small>Bước 2</small><strong>Hành trình 24 giờ</strong></span><i data-icon="arrow"></i></a></nav></div>
+    <section class="band" id="rules" aria-labelledby="rules-title">
+        <div class="wrap">
+            <p class="kicker">Quy tắc tham gia</p>
+            <h2 class="t-h1" id="rules-title" style="margin-top:8px">Bốn điều cần nhớ</h2>
+            <ol class="rules">
+                <li class="card rule reveal"><span class="rule__no" aria-hidden="true">01</span><div><h3 class="rule__title">Tạm dừng mạng xã hội</h3><p>Chọn những nền tảng bạn muốn tạm ngưng trong 24 giờ: TikTok, Facebook, Instagram.</p></div></li>
+                <li class="card rule reveal"><span class="rule__no" aria-hidden="true">02</span><div><h3 class="rule__title">Giữ điện thoại cho những việc cần thiết</h3><p>Bạn vẫn có thể sử dụng điện thoại để liên lạc, học tập, làm việc, tra cứu thông tin và xử lý tình huống khẩn cấp.</p></div></li>
+                <li class="card rule reveal"><span class="rule__no" aria-hidden="true">03</span><div><h3 class="rule__title">Ghi nhận những lần muốn mở ứng dụng</h3><p>Mỗi khi có ý định mở mạng xã hội, hãy check-in và ghi lại trải nghiệm của mình.</p></div></li>
+                <li class="card rule reveal"><span class="rule__no" aria-hidden="true">04</span><div><h3 class="rule__title">Không cần hoàn hảo</h3><p>Nếu bạn lỡ mở mạng xã hội, hãy ghi nhận trung thực. Đây là trải nghiệm tự quan sát, không phải một bài kiểm tra thành tích.</p></div></li>
+            </ol>
+        </div>
+    </section>
+
+    <section class="band band--ice" id="setup" aria-labelledby="setup-title">
+        <div class="wrap split">
+            <div class="stack">
+                <p class="kicker">Thiết lập</p>
+                <h2 class="t-h1" id="setup-title">Chuẩn bị cho 24 giờ của bạn</h2>
+                <p class="t-lead">Không cần tài khoản, email hay số điện thoại. Mọi ghi nhận được lưu ngay trên thiết bị này.</p>
+                <p class="note" id="privacy"><i data-icon="lock"></i><span>Website không theo dõi điện thoại và không thể biết bạn có mở ứng dụng nào hay không. Nhật ký chỉ gồm những gì bạn tự ghi lại.</span></p>
+            </div>
+            <div>
+                <form class="card" id="setup-form" novalidate aria-describedby="setup-required">
+                    <div class="alert alert--error" id="setup-errors" role="alert" tabindex="-1" hidden></div>
+                    <p class="t-small t-muted" id="setup-required" style="margin-bottom:20px">Các mục có dấu <span class="req" aria-hidden="true">*</span> là bắt buộc.</p>
+                    <fieldset class="field" id="f-platforms" aria-describedby="e-platforms">
+                        <legend class="field__label">Nền tảng muốn tạm dừng <span class="req" aria-hidden="true">*</span></legend>
+                        <div class="chips" id="platform-chips"></div>
+                        <p class="field__error" id="e-platforms"><i data-icon="alert"></i>Hãy chọn ít nhất một nền tảng.</p>
+                    </fieldset>
+                    <fieldset class="field" id="f-start" aria-describedby="e-start">
+                        <legend class="field__label">Thời gian bắt đầu <span class="req" aria-hidden="true">*</span></legend>
+                        <div class="chips">
+                            <label class="chip"><input type="radio" name="startMode" value="now" checked><span><i data-icon="check"></i>Bắt đầu ngay</span></label>
+                            <label class="chip"><input type="radio" name="startMode" value="later"><span><i data-icon="check"></i>Chọn thời điểm bắt đầu</span></label>
+                        </div>
+                        <div id="start-at-wrap" hidden style="margin-top:14px">
+                            <label class="field__label" for="start-at">Thời điểm bắt đầu</label>
+                            <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start e-start">
+                            <p class="field__hint" id="h-start">Trong vòng 7 ngày tới. Đồng hồ 24 giờ tự chạy từ lúc này.</p>
+                        </div>
+                        <p class="field__error" id="e-start"><i data-icon="alert"></i>Hãy chọn một thời điểm trong tương lai (tối đa 7 ngày tới).</p>
+                    </fieldset>
+                    <fieldset class="field" id="f-hardest" aria-describedby="e-hardest">
+                        <legend class="field__label">Điều gì khiến bạn nghĩ mình sẽ khó rời xa mạng xã hội nhất? <span class="req" aria-hidden="true">*</span></legend>
+                        <div class="chips chips--list" id="hardest-chips"></div>
+                        <div id="hardest-other-wrap" hidden style="margin-top:10px">
+                            <label class="sr-only" for="hardest-other">Điều khác</label>
+                            <input class="input" id="hardest-other" maxlength="120" placeholder="Viết ngắn điều của bạn...">
+                        </div>
+                        <p class="field__error" id="e-hardest"><i data-icon="alert"></i>Hãy chọn một dự đoán.</p>
+                    </fieldset>
+                    <div class="field">
+                        <button class="btn btn--lg btn--block" type="submit"><span>XÁC NHẬN VÀ BẮT ĐẦU 24H</span><i data-icon="arrow"></i></button>
+                    </div>
+                </form>
+                <div class="card" id="setup-locked" hidden>
+                    <div class="stack">
+                        <h3 class="t-h2" id="locked-title">Bạn đang có một hành trình.</h3>
+                        <p id="locked-text">Hành trình hiện tại vẫn được lưu trên thiết bị này.</p>
+                        <div class="btn-group">
+                            <a class="btn" href="#journey" id="locked-go">Đi tới hành trình</a>
+                            <button class="btn btn--secondary" type="button" data-action="new-journey">Bắt đầu hành trình mới</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="wrap band--tight"><nav class="pager" aria-label="Bước tiếp theo"><a class="is-next" href="#journey"><span><small>Bước 2</small><strong>Hành trình 24 giờ</strong></span><i data-icon="arrow"></i></a></nav></div>
 </section>
 
 <!-- ================= 02 JOURNEY ================= -->
 <section class="page" id="page-journey" data-page="journey" aria-labelledby="journey-title">
-  <div id="journey-none" class="wrap" hidden></div>
+    <div id="journey-none" class="wrap" hidden></div>
 
-  <div id="journey-main" hidden>
-    <div class="wrap page-head journey-head">
-      <h1 class="kicker" id="journey-title">YOUR OFFLINE JOURNEY</h1>
-      <p class="hour-of" id="hour-of">Bạn đang ở giờ thứ <strong>1</strong> / 24</p>
-      <div class="countdown" id="countdown" role="timer" aria-live="off">24<span class="colon">:</span>00<span class="colon">:</span>00</div>
-      <p class="count-sub" id="count-sub">Thời gian còn lại</p>
-      <div class="times">
-        <span>Bắt đầu: <b id="t-start">—</b></span>
-        <span>Kết thúc: <b id="t-end">—</b></span>
-        <span>Tạm dừng: <b id="t-platforms">—</b></span>
-      </div>
-      <div class="progress">
-        <div class="progress__top"><span class="kicker">YOUR PROGRESS</span><span class="progress__pct" id="pct">0% COMPLETED</span></div>
-        <div class="progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Tiến trình 24 giờ" id="bar"><i id="bar-fill"></i></div>
-        <div class="progress__ticks" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
-      </div>
-    </div>
-
-    <div class="wrap">
-      <div class="alert alert--info" id="scheduled-card" hidden>
-        <i data-icon="clock"></i>
-        <div><strong>Hành trình sẽ bắt đầu lúc <span id="sched-at"></span></strong>Đồng hồ phía trên đang đếm ngược tới lúc bắt đầu.
-          <div style="margin-top:10px"><button class="btn" type="button" data-action="start-now">Bắt đầu ngay</button></div></div>
-      </div>
-      <div class="alert alert--info" id="done-card" hidden>
-        <i data-icon="flag"></i>
-        <div><strong>Hành trình 24 giờ đã khép lại.</strong>Cùng nhìn lại những gì bạn đã ghi nhận.
-          <div style="margin-top:10px"><a class="btn" href="#summary">Xem tổng kết</a></div></div>
-      </div>
-    </div>
-
-    <section class="band band--deep" id="checkin-band" aria-labelledby="checkin-title" style="margin-top:32px">
-      <div class="wrap cta-band">
-        <div>
-          <h2 class="t-h1" id="checkin-title">Một lần muốn mở điện thoại?</h2>
-          <p class="t-lead" style="margin-top:8px">Hãy ghi lại khoảnh khắc đó. Chỉ mất khoảng 30 giây.</p>
+    <div id="journey-main" hidden>
+        <div class="wrap page-head journey-head">
+            <h1 class="kicker" id="journey-title">YOUR OFFLINE JOURNEY</h1>
+            <p class="hour-of" id="hour-of">Bạn đang ở giờ thứ <strong>1</strong> / 24</p>
+            <div class="countdown" id="countdown" role="timer" aria-live="off">24<span class="colon">:</span>00<span class="colon">:</span>00</div>
+            <p class="count-sub" id="count-sub">Thời gian còn lại</p>
+            <div class="times">
+                <span>Bắt đầu: <b id="t-start">—</b></span>
+                <span>Kết thúc: <b id="t-end">—</b></span>
+                <span>Tạm dừng: <b id="t-platforms">—</b></span>
+            </div>
+            <div class="progress">
+                <div class="progress__top"><span class="kicker">YOUR PROGRESS</span><span class="progress__pct" id="pct">0% COMPLETED</span></div>
+                <div class="progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Tiến trình 24 giờ" id="bar"><i id="bar-fill"></i></div>
+                <div class="progress__ticks" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
+            </div>
         </div>
-        <button class="btn btn--lg btn--inverse" type="button" data-action="open-checkin"><i data-icon="plus"></i>GHI NHẬN MỘT LẦN THÔI THÚC</button>
-      </div>
-    </section>
 
-    <div class="band">
-      <div class="wrap split">
-        <section aria-labelledby="recent-title">
-          <div class="row row--between" style="margin-bottom:16px">
-            <h2 class="t-h2" id="recent-title">Nhật ký gần đây</h2>
-            <a class="btn btn--text" href="#log">Xem toàn bộ<i data-icon="arrow"></i></a>
-          </div>
-          <div id="recent"></div>
+        <div class="wrap">
+            <div class="alert alert--info" id="scheduled-card" hidden>
+                <i data-icon="clock"></i>
+                <div><strong>Hành trình sẽ bắt đầu lúc <span id="sched-at"></span></strong>Đồng hồ phía trên đang đếm ngược tới lúc bắt đầu.
+                    <div style="margin-top:10px"><button class="btn" type="button" data-action="start-now">Bắt đầu ngay</button></div></div>
+            </div>
+            <div class="alert alert--info" id="done-card" hidden>
+                <i data-icon="flag"></i>
+                <div><strong>Hành trình 24 giờ đã khép lại.</strong>Cùng nhìn lại những gì bạn đã ghi nhận.
+                    <div style="margin-top:10px"><a class="btn" href="#summary">Xem tổng kết</a></div></div>
+            </div>
+        </div>
+
+        <section class="band band--deep" id="checkin-band" aria-labelledby="checkin-title" style="margin-top:32px">
+            <div class="wrap cta-band">
+                <div>
+                    <h2 class="t-h1" id="checkin-title">Một lần muốn mở điện thoại?</h2>
+                    <p class="t-lead" style="margin-top:8px">Hãy ghi lại khoảnh khắc đó. Chỉ mất khoảng 30 giây.</p>
+                </div>
+                <button class="btn btn--lg btn--inverse" type="button" data-action="open-checkin"><i data-icon="plus"></i>GHI NHẬN MỘT LẦN THÔI THÚC</button>
+            </div>
         </section>
-        <aside class="card card--ice" aria-labelledby="alts-title">
-          <h2 class="t-h2" id="alts-title">THAY VÌ LƯỚT, BẠN CÓ THỂ...</h2>
-          <p class="t-small t-muted" style="margin-top:4px">Chỉ là gợi ý, không bắt buộc.</p>
-          <ul class="alts" id="alts"></ul>
-        </aside>
-      </div>
+
+        <div class="band">
+            <div class="wrap split">
+                <section aria-labelledby="recent-title">
+                    <div class="row row--between" style="margin-bottom:16px">
+                        <h2 class="t-h2" id="recent-title">Nhật ký gần đây</h2>
+                        <a class="btn btn--text" href="#log">Xem toàn bộ<i data-icon="arrow"></i></a>
+                    </div>
+                    <div id="recent"></div>
+                </section>
+                <aside class="card card--ice" aria-labelledby="alts-title">
+                    <h2 class="t-h2" id="alts-title">THAY VÌ LƯỚT, BẠN CÓ THỂ...</h2>
+                    <p class="t-small t-muted" style="margin-top:4px">Chỉ là gợi ý, không bắt buộc.</p>
+                    <ul class="alts" id="alts"></ul>
+                </aside>
+            </div>
+        </div>
+
+        <div class="wrap" style="padding-bottom:8px">
+            <button class="btn btn--text" type="button" data-action="end-early" id="end-early">Kết thúc hành trình sớm</button>
+        </div>
     </div>
 
-    <div class="wrap" style="padding-bottom:8px">
-      <button class="btn btn--text" type="button" data-action="end-early" id="end-early">Kết thúc hành trình sớm</button>
-    </div>
-  </div>
-
-  <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
-    <a href="#welcome"><i data-icon="arrowLeft"></i><span><small>Bước 1</small><strong>Bắt đầu</strong></span></a>
-    <a class="is-next" href="#log"><span><small>Bước 3</small><strong>Nhật ký trải nghiệm</strong></span><i data-icon="arrow"></i></a>
-  </nav></div>
+    <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
+        <a href="#welcome"><i data-icon="arrowLeft"></i><span><small>Bước 1</small><strong>Bắt đầu</strong></span></a>
+        <a class="is-next" href="#log"><span><small>Bước 3</small><strong>Nhật ký trải nghiệm</strong></span><i data-icon="arrow"></i></a>
+    </nav></div>
 </section>
 
 <!-- ================= 03 LOG ================= -->
 <section class="page" id="page-log" data-page="log" aria-labelledby="log-title">
-  <div class="wrap page-head">
-    <p class="kicker">MY OFFLINE LOG</p>
-    <h1 class="t-h1" id="log-title">NHỮNG KHOẢNH KHẮC BẠN ĐÃ GHI LẠI</h1>
-    <p class="t-lead">Mỗi lần check-in là một dữ liệu nhỏ giúp bạn nhìn lại thói quen sử dụng mạng xã hội của mình.</p>
-    <nav class="toc" aria-label="Trên trang này" style="margin-top:20px">
-      <a href="#log" data-section="stats">Thống kê</a>
-      <a href="#log" data-section="charts">Biểu đồ</a>
-      <a href="#log" data-section="timeline">Dòng thời gian</a>
-      <a href="#log" data-section="data">Dữ liệu của bạn</a>
-    </nav>
-  </div>
-  <section class="wrap" id="stats" aria-label="Thống kê cá nhân"><div id="log-stats"></div></section>
-  <section class="wrap" id="charts" aria-label="Biểu đồ"><div class="charts" id="log-charts"></div></section>
-
-  <section class="band band--ice" id="timeline" aria-labelledby="timeline-title" style="margin-top:40px">
-    <div class="wrap">
-      <div class="row row--between">
-        <h2 class="t-h2" id="timeline-title">Nhật ký theo dòng thời gian</h2>
-        <button class="btn" type="button" data-action="open-checkin" id="log-add"><i data-icon="plus"></i>Thêm check-in</button>
-      </div>
-      <form class="filters" id="filters" role="search" aria-label="Lọc nhật ký">
-        <div><label for="flt-day">Ngày</label><select class="select" id="flt-day"></select></div>
-        <div><label for="flt-app">Nền tảng</label><select class="select" id="flt-app"></select></div>
-        <div><label for="flt-feel">Cảm xúc</label><select class="select" id="flt-feel"></select></div>
-        <div><label for="flt-choice">Lựa chọn</label><select class="select" id="flt-choice"></select></div>
-        <button class="btn btn--secondary" type="reset" id="flt-reset">Bỏ lọc</button>
-      </form>
-      <p class="t-small" id="filter-count" aria-live="polite" style="margin-bottom:8px"></p>
-      <div class="card" id="timeline-list"></div>
+    <div class="wrap page-head">
+        <p class="kicker">MY OFFLINE LOG</p>
+        <h1 class="t-h1" id="log-title">NHỮNG KHOẢNH KHẮC BẠN ĐÃ GHI LẠI</h1>
+        <p class="t-lead">Mỗi lần check-in là một dữ liệu nhỏ giúp bạn nhìn lại thói quen sử dụng mạng xã hội của mình.</p>
+        <nav class="toc" aria-label="Trên trang này" style="margin-top:20px">
+            <a href="#log" data-section="stats">Thống kê</a>
+            <a href="#log" data-section="charts">Biểu đồ</a>
+            <a href="#log" data-section="timeline">Dòng thời gian</a>
+            <a href="#log" data-section="data">Dữ liệu của bạn</a>
+        </nav>
     </div>
-  </section>
+    <section class="wrap" id="stats" aria-label="Thống kê cá nhân"><div id="log-stats"></div></section>
+    <section class="wrap" id="charts" aria-label="Biểu đồ"><div class="charts" id="log-charts"></div></section>
 
-  <section class="band" id="data" aria-labelledby="data-title">
-    <div class="wrap split">
-      <div class="stack">
-        <h2 class="t-h2" id="data-title">Dữ liệu &amp; quyền riêng tư</h2>
-        <p class="t-muted">Nhật ký chỉ nằm trên trình duyệt này, không gửi lên máy chủ nào. Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.</p>
-      </div>
-      <div class="btn-group">
-        <button class="btn btn--secondary" type="button" data-action="export-json"><i data-icon="download"></i>Tải dữ liệu (JSON)</button>
-        <button class="btn btn--secondary" type="button" data-action="export-pdf"><i data-icon="file"></i>Tải nhật ký PDF</button>
-        <button class="btn btn--danger" type="button" data-action="wipe"><i data-icon="trash"></i>Xóa toàn bộ dữ liệu</button>
-      </div>
-    </div>
-  </section>
+    <section class="band band--ice" id="timeline" aria-labelledby="timeline-title" style="margin-top:40px">
+        <div class="wrap">
+            <div class="row row--between">
+                <h2 class="t-h2" id="timeline-title">Nhật ký theo dòng thời gian</h2>
+                <button class="btn" type="button" data-action="open-checkin" id="log-add"><i data-icon="plus"></i>Thêm check-in</button>
+            </div>
+            <form class="filters" id="filters" role="search" aria-label="Lọc nhật ký">
+                <div><label for="flt-day">Ngày</label><select class="select" id="flt-day"></select></div>
+                <div><label for="flt-app">Nền tảng</label><select class="select" id="flt-app"></select></div>
+                <div><label for="flt-feel">Cảm xúc</label><select class="select" id="flt-feel"></select></div>
+                <div><label for="flt-choice">Lựa chọn</label><select class="select" id="flt-choice"></select></div>
+                <button class="btn btn--secondary" type="reset" id="flt-reset">Bỏ lọc</button>
+            </form>
+            <p class="t-small" id="filter-count" aria-live="polite" style="margin-bottom:8px"></p>
+            <div class="card" id="timeline-list"></div>
+        </div>
+    </section>
 
-  <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
-    <a href="#journey"><i data-icon="arrowLeft"></i><span><small>Bước 2</small><strong>Hành trình 24 giờ</strong></span></a>
-    <a class="is-next" href="#summary"><span><small>Bước 4</small><strong>Tổng kết 24 giờ</strong></span><i data-icon="arrow"></i></a>
-  </nav></div>
+    <section class="band" id="data" aria-labelledby="data-title">
+        <div class="wrap split">
+            <div class="stack">
+                <h2 class="t-h2" id="data-title">Dữ liệu &amp; quyền riêng tư</h2>
+                <p class="t-muted">Nhật ký chỉ nằm trên trình duyệt này, không gửi lên máy chủ nào. Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.</p>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn--secondary" type="button" data-action="export-json"><i data-icon="download"></i>Tải dữ liệu (JSON)</button>
+                <button class="btn btn--secondary" type="button" data-action="export-pdf"><i data-icon="file"></i>Tải nhật ký PDF</button>
+                <button class="btn btn--danger" type="button" data-action="wipe"><i data-icon="trash"></i>Xóa toàn bộ dữ liệu</button>
+            </div>
+        </div>
+    </section>
+
+    <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
+        <a href="#journey"><i data-icon="arrowLeft"></i><span><small>Bước 2</small><strong>Hành trình 24 giờ</strong></span></a>
+        <a class="is-next" href="#summary"><span><small>Bước 4</small><strong>Tổng kết 24 giờ</strong></span><i data-icon="arrow"></i></a>
+    </nav></div>
 </section>
 
 <!-- ================= 04 SUMMARY ================= -->
 <section class="page" id="page-summary" data-page="summary" aria-labelledby="sum-title">
-  <div id="summary-locked" class="wrap" hidden></div>
+    <div id="summary-locked" class="wrap" hidden></div>
 
-  <div id="summary-main" hidden>
-    <div class="summary-hero">
-      <div class="wrap">
-        <p class="kicker">MY 24 HOURS</p>
-        <h1 class="t-display" id="sum-title" style="margin-top:8px">24 HOURS. YOUR STORY.</h1>
-        <p class="t-lead" id="sum-lead">Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.</p>
-      </div>
+    <div id="summary-main" hidden>
+        <div class="summary-hero">
+            <div class="wrap">
+                <p class="kicker">MY 24 HOURS</p>
+                <h1 class="t-display" id="sum-title" style="margin-top:8px">24 HOURS. YOUR STORY.</h1>
+                <p class="t-lead" id="sum-lead">Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.</p>
+            </div>
+        </div>
+        <section class="band" aria-labelledby="results-title">
+            <div class="wrap">
+                <h2 class="t-h2" id="results-title" style="margin-bottom:16px">Kết quả hành trình</h2>
+                <div class="facts" id="results"></div>
+                <p class="t-small t-muted" style="margin-top:10px">Số liệu được tính từ những gì bạn tự ghi nhận. “Không mở ứng dụng” gồm: tiếp tục không mở, chuyển sang hoạt động khác và dùng điện thoại cho mục đích cần thiết.</p>
+            </div>
+        </section>
+        <section class="band band--ice" aria-labelledby="reflect-title">
+            <div class="wrap split">
+                <div class="stack">
+                    <p class="kicker">Tự phản tư</p>
+                    <h2 class="t-h1" id="reflect-title">SAU 24 GIỜ, BẠN NHẬN RA ĐIỀU GÌ?</h2>
+                    <p class="t-muted">Không có câu trả lời đúng hay sai. Câu trả lời được lưu tự động trên thiết bị này và có trong file PDF.</p>
+                    <p class="saved" id="reflect-saved" role="status" aria-live="polite"></p>
+                </div>
+                <form class="card" id="reflect-form" novalidate></form>
+            </div>
+        </section>
+        <section class="band" aria-labelledby="save-title">
+            <div class="wrap split">
+                <div class="stack">
+                    <h2 class="t-h2" id="save-title">Lưu lại hành trình</h2>
+                    <p class="t-muted">File PDF gồm thời gian thử thách, số liệu, toàn bộ check-in và phần tự phản tư. Ảnh tổng kết có tỷ lệ 4:5 (1080 × 1350), hợp để lưu hoặc chia sẻ.</p>
+                </div>
+                <div class="export">
+                    <button class="btn btn--lg" type="button" data-action="export-pdf"><i data-icon="file"></i>TẢI NHẬT KÝ PDF</button>
+                    <button class="btn btn--lg" type="button" data-action="export-png"><i data-icon="image"></i>TẢI ẢNH TỔNG KẾT</button>
+                    <a class="btn btn--lg btn--secondary" href="#log"><i data-icon="book"></i>XEM LẠI NHẬT KÝ</a>
+                    <button class="btn btn--lg btn--secondary" type="button" data-action="new-journey"><i data-icon="refresh"></i>BẮT ĐẦU HÀNH TRÌNH MỚI</button>
+                </div>
+            </div>
+        </section>
     </div>
-    <section class="band" aria-labelledby="results-title">
-      <div class="wrap">
-        <h2 class="t-h2" id="results-title" style="margin-bottom:16px">Kết quả hành trình</h2>
-        <div class="facts" id="results"></div>
-        <p class="t-small t-muted" style="margin-top:10px">Số liệu được tính từ những gì bạn tự ghi nhận. “Không mở ứng dụng” gồm: tiếp tục không mở, chuyển sang hoạt động khác và dùng điện thoại cho mục đích cần thiết.</p>
-      </div>
-    </section>
-    <section class="band band--ice" aria-labelledby="reflect-title">
-      <div class="wrap split">
-        <div class="stack">
-          <p class="kicker">Tự phản tư</p>
-          <h2 class="t-h1" id="reflect-title">SAU 24 GIỜ, BẠN NHẬN RA ĐIỀU GÌ?</h2>
-          <p class="t-muted">Không có câu trả lời đúng hay sai. Câu trả lời được lưu tự động trên thiết bị này và có trong file PDF.</p>
-          <p class="saved" id="reflect-saved" role="status" aria-live="polite"></p>
-        </div>
-        <form class="card" id="reflect-form" novalidate></form>
-      </div>
-    </section>
-    <section class="band" aria-labelledby="save-title">
-      <div class="wrap split">
-        <div class="stack">
-          <h2 class="t-h2" id="save-title">Lưu lại hành trình</h2>
-          <p class="t-muted">File PDF gồm thời gian thử thách, số liệu, toàn bộ check-in và phần tự phản tư. Ảnh tổng kết có tỷ lệ 4:5 (1080 × 1350), hợp để lưu hoặc chia sẻ.</p>
-        </div>
-        <div class="export">
-          <button class="btn btn--lg" type="button" data-action="export-pdf"><i data-icon="file"></i>TẢI NHẬT KÝ PDF</button>
-          <button class="btn btn--lg" type="button" data-action="export-png"><i data-icon="image"></i>TẢI ẢNH TỔNG KẾT</button>
-          <a class="btn btn--lg btn--secondary" href="#log"><i data-icon="book"></i>XEM LẠI NHẬT KÝ</a>
-          <button class="btn btn--lg btn--secondary" type="button" data-action="new-journey"><i data-icon="refresh"></i>BẮT ĐẦU HÀNH TRÌNH MỚI</button>
-        </div>
-      </div>
-    </section>
-  </div>
 
-  <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
-    <a href="#log"><i data-icon="arrowLeft"></i><span><small>Bước 3</small><strong>Nhật ký trải nghiệm</strong></span></a>
-  </nav></div>
+    <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
+        <a href="#log"><i data-icon="arrowLeft"></i><span><small>Bước 3</small><strong>Nhật ký trải nghiệm</strong></span></a>
+    </nav></div>
 </section>
 </main>
 
 <!-- ============ FOOTER ============ -->
 <footer class="site-footer">
-  <div class="wrap">
-    <div class="site-footer__grid">
-      <div>
-        <h2>OFFLINE TRACKER</h2>
-        <p class="t-muted">Một trải nghiệm tự quan sát của tạp chí OFFLINE. Không bảng xếp hạng, không chấm điểm, không chẩn đoán.</p>
-      </div>
-      <nav aria-label="Các bước">
-        <h2>Các bước</h2>
-        <ul class="plain">
-          <li><a href="#welcome">01 · Bắt đầu</a></li>
-          <li><a href="#journey">02 · Hành trình 24 giờ</a></li>
-          <li><a href="#log">03 · Nhật ký trải nghiệm</a></li>
-          <li><a href="#summary">04 · Tổng kết</a></li>
-        </ul>
-      </nav>
-      <nav aria-label="Thông tin">
-        <h2>Thông tin</h2>
-        <ul class="plain">
-          <li><a href="#welcome" data-section="about">24 giờ offline là gì?</a></li>
-          <li><a href="#welcome" data-section="rules">Quy tắc tham gia</a></li>
-          <li><a href="#log" data-section="data">Dữ liệu &amp; quyền riêng tư</a></li>
-        </ul>
-      </nav>
+    <div class="wrap">
+        <div class="site-footer__grid">
+            <div>
+                <h2>OFFLINE TRACKER</h2>
+                <p class="t-muted">Một trải nghiệm tự quan sát của tạp chí OFFLINE. Không bảng xếp hạng, không chấm điểm, không chẩn đoán.</p>
+            </div>
+            <nav aria-label="Các bước">
+                <h2>Các bước</h2>
+                <ul class="plain">
+                    <li><a href="#welcome">01 · Bắt đầu</a></li>
+                    <li><a href="#journey">02 · Hành trình 24 giờ</a></li>
+                    <li><a href="#log">03 · Nhật ký trải nghiệm</a></li>
+                    <li><a href="#summary">04 · Tổng kết</a></li>
+                </ul>
+            </nav>
+            <nav aria-label="Thông tin">
+                <h2>Thông tin</h2>
+                <ul class="plain">
+                    <li><a href="#welcome" data-section="about">24 giờ offline là gì?</a></li>
+                    <li><a href="#welcome" data-section="rules">Quy tắc tham gia</a></li>
+                    <li><a href="#log" data-section="data">Dữ liệu &amp; quyền riêng tư</a></li>
+                </ul>
+            </nav>
+        </div>
+        <p class="site-footer__legal">© Tạp chí OFFLINE · Dữ liệu chỉ lưu trên thiết bị của bạn · Website không thay thế tư vấn chuyên môn về sức khỏe.</p>
     </div>
-    <p class="site-footer__legal">© Tạp chí OFFLINE · Dữ liệu chỉ lưu trên thiết bị của bạn · Website không thay thế tư vấn chuyên môn về sức khỏe.</p>
-  </div>
 </footer>
 
 <!-- Bottom tab bar (phones/tablets) -->
 <nav class="tabbar" aria-label="Các bước chính">
-  <a href="#welcome" data-nav="welcome"><i data-icon="home"></i>Bắt đầu</a>
-  <a href="#journey" data-nav="journey"><i data-icon="clock"></i>Hành trình<span class="live" id="tab-live" hidden></span></a>
-  <a href="#log" data-nav="log"><i data-icon="book"></i>Nhật ký</a>
-  <a href="#summary" data-nav="summary"><i data-icon="flag"></i>Tổng kết</a>
+    <a href="#welcome" data-nav="welcome"><i data-icon="home"></i>Bắt đầu</a>
+    <a href="#journey" data-nav="journey"><i data-icon="clock"></i>Hành trình<span class="live" id="tab-live" hidden></span></a>
+    <a href="#log" data-nav="log"><i data-icon="book"></i>Nhật ký</a>
+    <a href="#summary" data-nav="summary"><i data-icon="flag"></i>Tổng kết</a>
 </nav>
 
 <button class="btn btn--lg fab" type="button" data-action="open-checkin" id="fab"><i data-icon="plus"></i>GHI NHẬN MỘT LẦN THÔI THÚC</button>
 
 <!-- Check-in sheet -->
 <dialog id="dlg-checkin" aria-labelledby="ci-title" aria-describedby="ci-sub">
-  <form class="sheet" id="checkin-form" novalidate>
-    <div class="sheet__grab" aria-hidden="true"></div>
-    <div class="sheet__head">
-      <div><h2 class="sheet__title" id="ci-title">Ghi nhận một lần thôi thúc</h2><p class="sheet__sub" id="ci-sub">Chọn nhanh, không cần suy nghĩ lâu.</p></div>
-      <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
-    </div>
-    <div class="sheet__progress" aria-hidden="true"><i id="ci-progress"></i></div>
-    <div class="sheet__body" id="checkin-body">
-      <div class="alert alert--error" id="ci-errors" role="alert" tabindex="-1" hidden style="margin-bottom:20px"></div>
-      <div id="checkin-fields"></div>
-    </div>
-    <div class="sheet__foot">
-      <button class="btn btn--secondary" type="button" data-close>Hủy</button>
-      <button class="btn" type="submit" id="ci-submit">LƯU CHECK-IN</button>
-    </div>
-  </form>
+    <form class="sheet" id="checkin-form" novalidate>
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <div class="sheet__head">
+            <div><h2 class="sheet__title" id="ci-title">Ghi nhận một lần thôi thúc</h2><p class="sheet__sub" id="ci-sub">Chọn nhanh, không cần suy nghĩ lâu.</p></div>
+            <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+        </div>
+        <div class="sheet__progress" aria-hidden="true"><i id="ci-progress"></i></div>
+        <div class="sheet__body" id="checkin-body">
+            <div class="alert alert--error" id="ci-errors" role="alert" tabindex="-1" hidden style="margin-bottom:20px"></div>
+            <div id="checkin-fields"></div>
+        </div>
+        <div class="sheet__foot">
+            <button class="btn btn--secondary" type="button" data-close>Hủy</button>
+            <button class="btn" type="submit" id="ci-submit">LƯU CHECK-IN</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Detail -->
 <dialog id="dlg-detail" aria-labelledby="dt-title">
-  <div class="sheet">
-    <div class="sheet__grab" aria-hidden="true"></div>
-    <div class="sheet__head">
-      <div><h2 class="sheet__title" id="dt-title">Chi tiết check-in</h2><p class="sheet__sub" id="dt-sub"></p></div>
-      <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+    <div class="sheet">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <div class="sheet__head">
+            <div><h2 class="sheet__title" id="dt-title">Chi tiết check-in</h2><p class="sheet__sub" id="dt-sub"></p></div>
+            <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+        </div>
+        <div class="sheet__body"><dl class="detail" id="dt-list"></dl></div>
+        <div class="sheet__foot">
+            <button class="btn btn--danger" type="button" id="dt-delete"><i data-icon="trash"></i>Xóa</button>
+            <button class="btn" type="button" id="dt-edit"><i data-icon="pencil"></i>Chỉnh sửa</button>
+        </div>
     </div>
-    <div class="sheet__body"><dl class="detail" id="dt-list"></dl></div>
-    <div class="sheet__foot">
-      <button class="btn btn--danger" type="button" id="dt-delete"><i data-icon="trash"></i>Xóa</button>
-      <button class="btn" type="button" id="dt-edit"><i data-icon="pencil"></i>Chỉnh sửa</button>
-    </div>
-  </div>
 </dialog>
 
 <!-- Confirm -->
 <dialog id="dlg-confirm" aria-labelledby="cf-title" aria-describedby="cf-text">
-  <div class="sheet sheet--sm">
-    <div class="sheet__head"><h2 class="sheet__title" id="cf-title">Xác nhận</h2></div>
-    <div class="sheet__body"><p id="cf-text"></p></div>
-    <div class="sheet__foot">
-      <button class="btn btn--secondary" type="button" id="cf-no">Hủy</button>
-      <button class="btn" type="button" id="cf-yes">Đồng ý</button>
+    <div class="sheet sheet--sm">
+        <div class="sheet__head"><h2 class="sheet__title" id="cf-title">Xác nhận</h2></div>
+        <div class="sheet__body"><p id="cf-text"></p></div>
+        <div class="sheet__foot">
+            <button class="btn btn--secondary" type="button" id="cf-no">Hủy</button>
+            <button class="btn" type="button" id="cf-yes">Đồng ý</button>
+        </div>
     </div>
-  </div>
 </dialog>
 
 <!-- Image preview -->
 <dialog id="dlg-preview" aria-labelledby="pv-title">
-  <div class="sheet">
-    <div class="sheet__head">
-      <div><h2 class="sheet__title" id="pv-title">Ảnh tổng kết</h2><p class="sheet__sub">1080 × 1350 px · Trên điện thoại có thể nhấn giữ ảnh để lưu.</p></div>
-      <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+    <div class="sheet">
+        <div class="sheet__head">
+            <div><h2 class="sheet__title" id="pv-title">Ảnh tổng kết</h2><p class="sheet__sub">1080 × 1350 px · Trên điện thoại có thể nhấn giữ ảnh để lưu.</p></div>
+            <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+        </div>
+        <div class="sheet__body"><img class="preview" id="pv-img" width="1080" height="1350" alt="Ảnh tổng kết hành trình 24 giờ"></div>
+        <div class="sheet__foot">
+            <button class="btn btn--secondary" type="button" data-close>Đóng</button>
+            <button class="btn" type="button" id="pv-save"><i data-icon="download"></i>Tải ảnh xuống</button>
+        </div>
     </div>
-    <div class="sheet__body"><img class="preview" id="pv-img" width="1080" height="1350" alt="Ảnh tổng kết hành trình 24 giờ"></div>
-    <div class="sheet__foot">
-      <button class="btn btn--secondary" type="button" data-close>Đóng</button>
-      <button class="btn" type="button" id="pv-save"><i data-icon="download"></i>Tải ảnh xuống</button>
-    </div>
-  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><span id="toast-icon"></span><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>

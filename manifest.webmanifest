@@ -1,42 +1,42 @@
 {
-  "name": "OFFLINE TRACKER – 24 Hours, Your Story",
-  "short_name": "Offline 24H",
-  "description": "24 giờ không mạng xã hội. Bạn sẽ nhận ra điều gì về chính mình?",
-  "lang": "vi",
-  "start_url": "./",
-  "scope": "./",
-  "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#2563EB",
-  "icons": [
-    {
-      "src": "icons/apple-touch-icon.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
-  ],
-  "id": "./"
+    "name": "OFFLINE TRACKER – 24 Hours, Your Story",
+    "short_name": "Offline 24H",
+    "description": "24 giờ không mạng xã hội. Bạn sẽ nhận ra điều gì về chính mình?",
+    "lang": "vi",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#FFFFFF",
+    "theme_color": "#2563EB",
+    "icons": [
+        {
+            "src": "icons/apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icons/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml"
+        }
+    ],
+    "id": "./"
 }

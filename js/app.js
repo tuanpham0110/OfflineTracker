@@ -1,599 +1,599 @@
 /* OFFLINE TRACKER — app controller: routing & navigation, timer, check-ins, log, summary, exports. */
 (function () {
-  'use strict';
-  const OT = window.OT, UI = window.UI, fmt = OT.fmt;
-  const { $, $$, esc, icon } = UI;
-  document.documentElement.classList.remove('no-js');
+    'use strict';
+    const OT = window.OT, UI = window.UI, fmt = OT.fmt;
+    const { $, $$, esc, icon } = UI;
+    document.documentElement.classList.remove('no-js');
 
-  // ---------- state ----------
-  let state = OT.load();
-  const now = () => Date.now();
-  const status = () => OT.status(state.challenge, now());
-  function persist() {
-    const ok = OT.save(state);
-    $('#storage-banner').classList.toggle('is-on', !ok);
-    return ok;
-  }
-  if (!OT.probe()) $('#storage-banner').classList.add('is-on');
-
-  // ---------- navigation: pages, breadcrumb, drawer ----------
-  const PAGES = ['welcome', 'journey', 'log', 'summary'];
-  const PAGE_NAME = { welcome: 'Bắt đầu', journey: 'Hành trình 24 giờ', log: 'Nhật ký trải nghiệm', summary: 'Tổng kết 24 giờ' };
-  let current = null;
-
-  function route() {
-    let p = (location.hash || '').replace('#', '');
-    if (!PAGES.includes(p)) {
-      const st = status();
-      p = st === 'active' || st === 'scheduled' ? 'journey' : (st === 'done' && !state.challenge.summarySeen ? 'summary' : 'welcome');
-      if (location.hash && location.hash !== '#') { /* unknown hash: keep URL tidy */ history.replaceState(null, '', '#' + p); }
+    // ---------- state ----------
+    let state = OT.load();
+    const now = () => Date.now();
+    const status = () => OT.status(state.challenge, now());
+    function persist() {
+        const ok = OT.save(state);
+        $('#storage-banner').classList.toggle('is-on', !ok);
+        return ok;
     }
-    show(p);
-  }
-  function show(p) {
-    const changed = current !== p;
-    current = p;
-    $$('.page').forEach((el) => el.classList.toggle('is-active', el.dataset.page === p));
-    $$('[data-nav]').forEach((el) => { if (el.dataset.nav === p) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); });
-    // breadcrumb + step meter
-    const idx = PAGES.indexOf(p);
-    $('#crumb-current').textContent = PAGE_NAME[p];
-    $('#step-label').textContent = `Bước ${idx + 1}/4`;
-    $$('.stepmeter__bars i').forEach((b, i) => b.classList.toggle('on', i <= idx));
-    document.title = p === 'welcome' ? 'OFFLINE TRACKER – 24 giờ không mạng xã hội | Tạp chí OFFLINE' : `${PAGE_NAME[p]} · OFFLINE TRACKER`;
-    if (p === 'summary' && status() === 'done' && !state.challenge.summarySeen) { state.challenge.summarySeen = true; persist(); }
-    renderAll();
-    if (changed) window.scrollTo({ top: 0, behavior: 'auto' });
-    if (pendingSection) { const id = pendingSection; pendingSection = null; scrollToSection(id); }
-    else if (changed && started) $('#main').focus({ preventScroll: true });
-  }
-  function go(p, section) {
-    pendingSection = section || null;
-    if (location.hash === '#' + p) { if (current !== p) show(p); else if (section) scrollToSection(section); }
-    else location.hash = p;
-  }
-  let pendingSection = null, started = false;
-  function scrollToSection(id) {
-    // wait a frame so a closing drawer/overflow change doesn't cancel the scroll
-    setTimeout(() => doScroll(id), 60);
-  }
-  function doScroll(id) {
-    const el = document.getElementById(id); if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    const h = $('h1, h2, legend', el);
-    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
-  }
-  window.addEventListener('hashchange', route);
+    if (!OT.probe()) $('#storage-banner').classList.add('is-on');
 
-  // drawer
-  const drawer = $('#drawer'), menuBtn = $('#menu-btn');
-  let lastFocus = null;
-  function openDrawer() {
-    lastFocus = document.activeElement;
-    drawer.classList.add('is-open'); drawer.setAttribute('aria-hidden', 'false'); menuBtn.setAttribute('aria-expanded', 'true');
-    document.body.style.overflow = 'hidden';
-    setTimeout(() => $('[data-drawer-close]', drawer).focus(), 50);
-  }
-  function closeDrawer() {
-    if (!drawer.classList.contains('is-open')) return;
-    drawer.classList.remove('is-open'); drawer.setAttribute('aria-hidden', 'true'); menuBtn.setAttribute('aria-expanded', 'false');
-    document.body.style.overflow = '';
-    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
-  }
-  menuBtn.addEventListener('click', openDrawer);
-  drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a')) closeDrawer(); });
-  document.addEventListener('keydown', (e) => {
-    if (!drawer.classList.contains('is-open')) return;
-    if (e.key === 'Escape') { closeDrawer(); return; }
-    if (e.key === 'Tab') { // keep focus inside the drawer
-      const f = $$('a, button', drawer); const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
-  });
+    // ---------- navigation: pages, breadcrumb, drawer ----------
+    const PAGES = ['welcome', 'journey', 'log', 'summary'];
+    const PAGE_NAME = { welcome: 'Bắt đầu', journey: 'Hành trình 24 giờ', log: 'Nhật ký trải nghiệm', summary: 'Tổng kết 24 giờ' };
+    let current = null;
 
-  // ---------- static parts built from components ----------
-  function buildStatic() {
-    const svg = $('#dial-svg');
-    let s = '<circle cx="200" cy="200" r="188" fill="#EFF6FF"/>';
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2 - Math.PI / 2, major = i % 6 === 0, r1 = major ? 150 : 160, r2 = 176;
-      s += `<line x1="${(200 + Math.cos(a) * r1).toFixed(1)}" y1="${(200 + Math.sin(a) * r1).toFixed(1)}" x2="${(200 + Math.cos(a) * r2).toFixed(1)}" y2="${(200 + Math.sin(a) * r2).toFixed(1)}" stroke="${major ? '#1E3A8A' : '#BFDBFE'}" stroke-width="${major ? 5 : 3}" stroke-linecap="round"/>`;
+    function route() {
+        let p = (location.hash || '').replace('#', '');
+        if (!PAGES.includes(p)) {
+            const st = status();
+            p = st === 'active' || st === 'scheduled' ? 'journey' : (st === 'done' && !state.challenge.summarySeen ? 'summary' : 'welcome');
+            if (location.hash && location.hash !== '#') { /* unknown hash: keep URL tidy */ history.replaceState(null, '', '#' + p); }
+        }
+        show(p);
     }
-    s += '<g class="dial__sweep"><line x1="200" y1="200" x2="200" y2="30" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="30" r="7" fill="#2563EB"/></g><circle cx="200" cy="200" r="118" fill="#FFFFFF"/>';
-    ['0', '6', '12', '18'].forEach((t, i) => {
-      const a = (i / 4) * Math.PI * 2 - Math.PI / 2;
-      s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="Open Sans, sans-serif">${t}</text>`;
+    function show(p) {
+        const changed = current !== p;
+        current = p;
+        $$('.page').forEach((el) => el.classList.toggle('is-active', el.dataset.page === p));
+        $$('[data-nav]').forEach((el) => { if (el.dataset.nav === p) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); });
+        // breadcrumb + step meter
+        const idx = PAGES.indexOf(p);
+        $('#crumb-current').textContent = PAGE_NAME[p];
+        $('#step-label').textContent = `Bước ${idx + 1}/4`;
+        $$('.stepmeter__bars i').forEach((b, i) => b.classList.toggle('on', i <= idx));
+        document.title = p === 'welcome' ? 'OFFLINE TRACKER – 24 giờ không mạng xã hội | Tạp chí OFFLINE' : `${PAGE_NAME[p]} · OFFLINE TRACKER`;
+        if (p === 'summary' && status() === 'done' && !state.challenge.summarySeen) { state.challenge.summarySeen = true; persist(); }
+        renderAll();
+        if (changed) window.scrollTo({ top: 0, behavior: 'auto' });
+        if (pendingSection) { const id = pendingSection; pendingSection = null; scrollToSection(id); }
+        else if (changed && started) $('#main').focus({ preventScroll: true });
+    }
+    function go(p, section) {
+        pendingSection = section || null;
+        if (location.hash === '#' + p) { if (current !== p) show(p); else if (section) scrollToSection(section); }
+        else location.hash = p;
+    }
+    let pendingSection = null, started = false;
+    function scrollToSection(id) {
+        // wait a frame so a closing drawer/overflow change doesn't cancel the scroll
+        setTimeout(() => doScroll(id), 60);
+    }
+    function doScroll(id) {
+        const el = document.getElementById(id); if (!el) return;
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const h = $('h1, h2, legend', el);
+        if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+    }
+    window.addEventListener('hashchange', route);
+
+    // drawer
+    const drawer = $('#drawer'), menuBtn = $('#menu-btn');
+    let lastFocus = null;
+    function openDrawer() {
+        lastFocus = document.activeElement;
+        drawer.classList.add('is-open'); drawer.setAttribute('aria-hidden', 'false'); menuBtn.setAttribute('aria-expanded', 'true');
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => $('[data-drawer-close]', drawer).focus(), 50);
+    }
+    function closeDrawer() {
+        if (!drawer.classList.contains('is-open')) return;
+        drawer.classList.remove('is-open'); drawer.setAttribute('aria-hidden', 'true'); menuBtn.setAttribute('aria-expanded', 'false');
+        document.body.style.overflow = '';
+        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    }
+    menuBtn.addEventListener('click', openDrawer);
+    drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a')) closeDrawer(); });
+    document.addEventListener('keydown', (e) => {
+        if (!drawer.classList.contains('is-open')) return;
+        if (e.key === 'Escape') { closeDrawer(); return; }
+        if (e.key === 'Tab') { // keep focus inside the drawer
+            const f = $$('a, button', drawer); const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
     });
-    svg.innerHTML = s;
 
-    $('#platform-chips').innerHTML = OT.PLATFORMS.map((o) => `<label class="chip"><input type="checkbox" name="platform" value="${o.v}" checked><span>${icon('check')}${o.l}</span></label>`).join('');
-    $('#hardest-chips').innerHTML = OT.HARDEST.map((o) => `<label class="chip"><input type="radio" name="hardest" value="${o.v}" aria-required="true"><span>${icon('check')}${o.l}</span></label>`).join('');
-    $('#alts').innerHTML = OT.ALTERNATIVES.map((a) => `<li class="alt">${icon(a.i)}<span>${a.l}</span></li>`).join('');
-    $('#reflect-form').innerHTML = OT.REFLECTIONS.map((q, i) => `
-      <div class="reflect"><span class="reflect__n" aria-hidden="true">${i + 1}</span><div>
-        <label class="field__label" for="rf-${i + 1}">${i + 1}. ${q}</label>
-        <textarea class="textarea" id="rf-${i + 1}" data-q="q${i + 1}" maxlength="3000" placeholder="Viết suy nghĩ của bạn..."></textarea>
-      </div></div>`).join('');
-    const opt = (list, all) => `<option value="">${all}</option>` + list.map((o) => `<option value="${o.v}">${o.l}</option>`).join('');
-    $('#flt-app').innerHTML = opt(OT.APPS, 'Tất cả nền tảng');
-    $('#flt-feel').innerHTML = opt(OT.FEELINGS, 'Tất cả cảm xúc');
-    $('#flt-choice').innerHTML = opt(OT.CHOICES, 'Tất cả lựa chọn');
-    $('#checkin-fields').innerHTML =
-      `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p></div>` +
-      UI.choiceGroup({ name: 'app', legend: 'Câu 1. Bạn muốn mở ứng dụng nào?', options: OT.APPS }) +
-      UI.choiceGroup({ name: 'context', legend: 'Câu 2. Điều gì đang xảy ra lúc đó?', options: OT.CONTEXTS }) +
-      UI.choiceGroup({ name: 'feeling', legend: 'Câu 3. Bạn đang cảm thấy thế nào?', options: OT.FEELINGS }) +
-      UI.choiceGroup({ name: 'choice', legend: 'Câu 4. Bạn đã lựa chọn điều gì?', options: OT.CHOICES, list: true }) +
-      `<div class="field"><label class="field__label" for="ci-note">Câu 5. Ghi chú thêm <span class="opt">(không bắt buộc)</span></label>
-        <textarea class="textarea" id="ci-note" maxlength="500" placeholder="Bạn có thể viết thêm một vài dòng về khoảnh khắc này..." aria-describedby="ci-count"></textarea>
-        <p class="counter" id="ci-count" aria-live="polite">0/500</p></div>`;
-    UI.hydrate(document);
-  }
+    // ---------- static parts built from components ----------
+    function buildStatic() {
+        const svg = $('#dial-svg');
+        let s = '<circle cx="200" cy="200" r="188" fill="#EFF6FF"/>';
+        for (let i = 0; i < 24; i++) {
+            const a = (i / 24) * Math.PI * 2 - Math.PI / 2, major = i % 6 === 0, r1 = major ? 150 : 160, r2 = 176;
+            s += `<line x1="${(200 + Math.cos(a) * r1).toFixed(1)}" y1="${(200 + Math.sin(a) * r1).toFixed(1)}" x2="${(200 + Math.cos(a) * r2).toFixed(1)}" y2="${(200 + Math.sin(a) * r2).toFixed(1)}" stroke="${major ? '#1E3A8A' : '#BFDBFE'}" stroke-width="${major ? 5 : 3}" stroke-linecap="round"/>`;
+        }
+        s += '<g class="dial__sweep"><line x1="200" y1="200" x2="200" y2="30" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="30" r="7" fill="#2563EB"/></g><circle cx="200" cy="200" r="118" fill="#FFFFFF"/>';
+        ['0', '6', '12', '18'].forEach((t, i) => {
+            const a = (i / 4) * Math.PI * 2 - Math.PI / 2;
+            s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="Open Sans, sans-serif">${t}</text>`;
+        });
+        svg.innerHTML = s;
 
-  // ---------- 01 welcome ----------
-  function renderWelcome() {
-    const st = status(), c = state.challenge;
-    $('#setup-form').hidden = st !== 'none';
-    $('#setup-locked').hidden = st === 'none';
-    $('#resume').hidden = !(st === 'active' || st === 'scheduled');
-    if (st === 'active') {
-      $('#resume-title').textContent = 'Bạn đang có một hành trình đang diễn ra.';
-      $('#locked-title').textContent = 'Hành trình 24 giờ của bạn đang diễn ra.';
-      $('#locked-text').textContent = `Bắt đầu lúc ${fmt.dateTime(c.startAt)}, kết thúc lúc ${fmt.dateTime(c.endAt)}.`;
-      $('#locked-go').textContent = 'Đi tới hành trình'; $('#locked-go').href = '#journey';
-    } else if (st === 'scheduled') {
-      $('#resume-title').textContent = 'Hành trình của bạn đã được hẹn giờ.';
-      $('#resume-sub').textContent = `Bắt đầu lúc ${fmt.dateTime(c.startAt)}.`;
-      $('#locked-title').textContent = 'Hành trình đã được hẹn giờ.';
-      $('#locked-text').textContent = `Đồng hồ sẽ bắt đầu lúc ${fmt.dateTime(c.startAt)}.`;
-      $('#locked-go').textContent = 'Đi tới hành trình'; $('#locked-go').href = '#journey';
-    } else if (st === 'done') {
-      $('#locked-title').textContent = 'Hành trình gần nhất đã khép lại.';
-      $('#locked-text').textContent = 'Bạn có thể xem tổng kết, tải nhật ký, hoặc bắt đầu một hành trình mới.';
-      $('#locked-go').textContent = 'Xem tổng kết'; $('#locked-go').href = '#summary';
+        $('#platform-chips').innerHTML = OT.PLATFORMS.map((o) => `<label class="chip"><input type="checkbox" name="platform" value="${o.v}" checked><span>${icon('check')}${o.l}</span></label>`).join('');
+        $('#hardest-chips').innerHTML = OT.HARDEST.map((o) => `<label class="chip"><input type="radio" name="hardest" value="${o.v}" aria-required="true"><span>${icon('check')}${o.l}</span></label>`).join('');
+        $('#alts').innerHTML = OT.ALTERNATIVES.map((a) => `<li class="alt">${icon(a.i)}<span>${a.l}</span></li>`).join('');
+        $('#reflect-form').innerHTML = OT.REFLECTIONS.map((q, i) => `
+            <div class="reflect"><span class="reflect__n" aria-hidden="true">${i + 1}</span><div>
+                <label class="field__label" for="rf-${i + 1}">${i + 1}. ${q}</label>
+                <textarea class="textarea" id="rf-${i + 1}" data-q="q${i + 1}" maxlength="3000" placeholder="Viết suy nghĩ của bạn..."></textarea>
+            </div></div>`).join('');
+        const opt = (list, all) => `<option value="">${all}</option>` + list.map((o) => `<option value="${o.v}">${o.l}</option>`).join('');
+        $('#flt-app').innerHTML = opt(OT.APPS, 'Tất cả nền tảng');
+        $('#flt-feel').innerHTML = opt(OT.FEELINGS, 'Tất cả cảm xúc');
+        $('#flt-choice').innerHTML = opt(OT.CHOICES, 'Tất cả lựa chọn');
+        $('#checkin-fields').innerHTML =
+            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p></div>` +
+            UI.choiceGroup({ name: 'app', legend: 'Câu 1. Bạn muốn mở ứng dụng nào?', options: OT.APPS }) +
+            UI.choiceGroup({ name: 'context', legend: 'Câu 2. Điều gì đang xảy ra lúc đó?', options: OT.CONTEXTS }) +
+            UI.choiceGroup({ name: 'feeling', legend: 'Câu 3. Bạn đang cảm thấy thế nào?', options: OT.FEELINGS }) +
+            UI.choiceGroup({ name: 'choice', legend: 'Câu 4. Bạn đã lựa chọn điều gì?', options: OT.CHOICES, list: true }) +
+            `<div class="field"><label class="field__label" for="ci-note">Câu 5. Ghi chú thêm <span class="opt">(không bắt buộc)</span></label>
+                <textarea class="textarea" id="ci-note" maxlength="500" placeholder="Bạn có thể viết thêm một vài dòng về khoảnh khắc này..." aria-describedby="ci-count"></textarea>
+                <p class="counter" id="ci-count" aria-live="polite">0/500</p></div>`;
+        UI.hydrate(document);
     }
-  }
 
-  // ---------- 02 journey ----------
-  function renderJourney() {
-    const st = status(), c = state.challenge;
-    $('#journey-none').hidden = st !== 'none';
-    $('#journey-main').hidden = st === 'none';
-    if (st === 'none') {
-      $('#journey-none').innerHTML = UI.state({ icon: 'clock', title: 'Hành trình chưa bắt đầu', text: 'Chọn nền tảng muốn tạm dừng và bấm bắt đầu. Đồng hồ 24 giờ sẽ chạy ngay sau đó.', actions: `<a class="btn btn--lg" href="#welcome" data-section="setup">BẮT ĐẦU THỬ THÁCH</a>` });
-      return;
+    // ---------- 01 welcome ----------
+    function renderWelcome() {
+        const st = status(), c = state.challenge;
+        $('#setup-form').hidden = st !== 'none';
+        $('#setup-locked').hidden = st === 'none';
+        $('#resume').hidden = !(st === 'active' || st === 'scheduled');
+        if (st === 'active') {
+            $('#resume-title').textContent = 'Bạn đang có một hành trình đang diễn ra.';
+            $('#locked-title').textContent = 'Hành trình 24 giờ của bạn đang diễn ra.';
+            $('#locked-text').textContent = `Bắt đầu lúc ${fmt.dateTime(c.startAt)}, kết thúc lúc ${fmt.dateTime(c.endAt)}.`;
+            $('#locked-go').textContent = 'Đi tới hành trình'; $('#locked-go').href = '#journey';
+        } else if (st === 'scheduled') {
+            $('#resume-title').textContent = 'Hành trình của bạn đã được hẹn giờ.';
+            $('#resume-sub').textContent = `Bắt đầu lúc ${fmt.dateTime(c.startAt)}.`;
+            $('#locked-title').textContent = 'Hành trình đã được hẹn giờ.';
+            $('#locked-text').textContent = `Đồng hồ sẽ bắt đầu lúc ${fmt.dateTime(c.startAt)}.`;
+            $('#locked-go').textContent = 'Đi tới hành trình'; $('#locked-go').href = '#journey';
+        } else if (st === 'done') {
+            $('#locked-title').textContent = 'Hành trình gần nhất đã khép lại.';
+            $('#locked-text').textContent = 'Bạn có thể xem tổng kết, tải nhật ký, hoặc bắt đầu một hành trình mới.';
+            $('#locked-go').textContent = 'Xem tổng kết'; $('#locked-go').href = '#summary';
+        }
     }
-    $('#t-start').textContent = fmt.dateTime(c.startAt);
-    $('#t-end').textContent = fmt.dateTime(OT.endOf(c));
-    $('#t-platforms').textContent = c.platforms.map((p) => OT.label(OT.PLATFORMS, p)).join(', ');
-    $('#scheduled-card').hidden = st !== 'scheduled';
-    $('#done-card').hidden = st !== 'done';
-    $('#checkin-band').hidden = st !== 'active';
-    $('#end-early').hidden = st !== 'active';
-    if (st === 'scheduled') $('#sched-at').textContent = fmt.dateTime(c.startAt);
-    renderRecent();
-  }
 
-  function entry(e, opts = {}) {
-    return `<li class="entry">
-      <div class="entry__time">${fmt.time(e.ts)}${opts.showDay ? `<small>${fmt.date(e.ts).slice(0, 5)}</small>` : ''}</div>
-      <button class="entry__body" type="button" data-view="${esc(e.id)}" aria-label="Xem chi tiết check-in lúc ${fmt.time(e.ts)}">
-        <span class="entry__choice">${esc(OT.label(OT.CHOICES, e.choice))}</span>
-        <span class="tags"><span class="tag tag--solid">${esc(OT.label(OT.APPS, e.app))}</span><span class="tag">${esc(OT.label(OT.CONTEXTS, e.context))}</span><span class="tag">${esc(OT.label(OT.FEELINGS, e.feeling))}</span></span>
-        ${e.note ? `<span class="entry__note">${esc(e.note)}</span>` : ''}
-      </button>
-      <div class="entry__actions">
-        <button class="icon-btn" type="button" data-edit="${esc(e.id)}" aria-label="Chỉnh sửa check-in lúc ${fmt.time(e.ts)}">${icon('pencil')}</button>
-        <button class="icon-btn" type="button" data-del="${esc(e.id)}" aria-label="Xóa check-in lúc ${fmt.time(e.ts)}">${icon('trash')}</button>
-      </div>
-    </li>`;
-  }
-
-  function renderRecent() {
-    const list = state.checkins.slice().sort((a, b) => b.ts - a.ts);
-    const box = $('#recent');
-    if (!list.length) {
-      box.innerHTML = UI.empty({ icon: 'pen', title: 'Chưa có khoảnh khắc nào.', text: 'Khi bạn muốn mở mạng xã hội, hãy bấm “Ghi nhận một lần thôi thúc”.' });
-      return;
+    // ---------- 02 journey ----------
+    function renderJourney() {
+        const st = status(), c = state.challenge;
+        $('#journey-none').hidden = st !== 'none';
+        $('#journey-main').hidden = st === 'none';
+        if (st === 'none') {
+            $('#journey-none').innerHTML = UI.state({ icon: 'clock', title: 'Hành trình chưa bắt đầu', text: 'Chọn nền tảng muốn tạm dừng và bấm bắt đầu. Đồng hồ 24 giờ sẽ chạy ngay sau đó.', actions: `<a class="btn btn--lg" href="#welcome" data-section="setup">BẮT ĐẦU THỬ THÁCH</a>` });
+            return;
+        }
+        $('#t-start').textContent = fmt.dateTime(c.startAt);
+        $('#t-end').textContent = fmt.dateTime(OT.endOf(c));
+        $('#t-platforms').textContent = c.platforms.map((p) => OT.label(OT.PLATFORMS, p)).join(', ');
+        $('#scheduled-card').hidden = st !== 'scheduled';
+        $('#done-card').hidden = st !== 'done';
+        $('#checkin-band').hidden = st !== 'active';
+        $('#end-early').hidden = st !== 'active';
+        if (st === 'scheduled') $('#sched-at').textContent = fmt.dateTime(c.startAt);
+        renderRecent();
     }
-    const multiDay = new Set(list.map((e) => fmt.dayKey(e.ts))).size > 1;
-    box.innerHTML = `<ul class="entries">${list.slice(0, 6).map((e) => entry(e, { showDay: multiDay })).join('')}</ul>` +
-      (list.length > 6 ? `<p class="t-small t-muted" style="margin-top:12px">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
-  }
 
-  // live timer — always derived from saved timestamps
-  let lastStatus = null;
-  function tick() {
-    const st = status(), c = state.challenge, t = now();
-    $('#tab-live').hidden = st !== 'active';
-    if (st !== lastStatus) {
-      const prev = lastStatus; lastStatus = st;
-      if (prev !== null) { renderAll(); if (prev === 'scheduled' && st === 'active') UI.toast('Hành trình 24 giờ đã bắt đầu.'); }
+    function entry(e, opts = {}) {
+        return `<li class="entry">
+            <div class="entry__time">${fmt.time(e.ts)}${opts.showDay ? `<small>${fmt.date(e.ts).slice(0, 5)}</small>` : ''}</div>
+            <button class="entry__body" type="button" data-view="${esc(e.id)}" aria-label="Xem chi tiết check-in lúc ${fmt.time(e.ts)}">
+                <span class="entry__choice">${esc(OT.label(OT.CHOICES, e.choice))}</span>
+                <span class="tags"><span class="tag tag--solid">${esc(OT.label(OT.APPS, e.app))}</span><span class="tag">${esc(OT.label(OT.CONTEXTS, e.context))}</span><span class="tag">${esc(OT.label(OT.FEELINGS, e.feeling))}</span></span>
+                ${e.note ? `<span class="entry__note">${esc(e.note)}</span>` : ''}
+            </button>
+            <div class="entry__actions">
+                <button class="icon-btn" type="button" data-edit="${esc(e.id)}" aria-label="Chỉnh sửa check-in lúc ${fmt.time(e.ts)}">${icon('pencil')}</button>
+                <button class="icon-btn" type="button" data-del="${esc(e.id)}" aria-label="Xóa check-in lúc ${fmt.time(e.ts)}">${icon('trash')}</button>
+            </div>
+        </li>`;
     }
-    const chip = $('#timer-chip');
-    if (st === 'active' || st === 'scheduled') {
-      chip.classList.add('is-on');
-      $('#timer-chip-time').textContent = fmt.clock(st === 'active' ? c.endAt - t : c.startAt - t);
-      $('#drawer-journey-sub').textContent = st === 'active' ? `Còn ${fmt.clock(c.endAt - t)}` : `Bắt đầu lúc ${fmt.time(c.startAt)}`;
-    } else { chip.classList.remove('is-on'); $('#drawer-journey-sub').textContent = st === 'done' ? 'Đã hoàn thành' : 'Đồng hồ và check-in nhanh'; }
-    if (st === 'none') return;
 
-    const total = c.endAt - c.startAt;
-    let elapsed, remain;
-    if (st === 'scheduled') { elapsed = 0; remain = c.startAt - t; }
-    else if (st === 'active') { elapsed = t - c.startAt; remain = c.endAt - t; }
-    else { elapsed = OT.endOf(c) - c.startAt; remain = 0; }
-    const pct = Math.max(0, Math.min(100, (elapsed / total) * 100));
-    const parts = fmt.clock(remain).split(':');
-    const cd = $('#countdown');
-    const html = parts.join('<span class="colon" aria-hidden="true">:</span>');
-    if (cd.innerHTML !== html) cd.innerHTML = html;
-    cd.setAttribute('aria-label', `${st === 'scheduled' ? 'Còn tới lúc bắt đầu' : 'Thời gian còn lại'}: ${+parts[0]} giờ ${+parts[1]} phút`);
-    $('#count-sub').textContent = st === 'scheduled' ? 'Còn lại tới lúc bắt đầu' : st === 'done' ? 'Đã hoàn thành' : 'Thời gian còn lại';
-    const hour = Math.min(24, Math.floor(elapsed / 3600000) + 1);
-    $('#hour-of').innerHTML = st === 'active' ? `Bạn đang ở giờ thứ <strong>${hour}</strong> / 24` : st === 'scheduled' ? 'Hành trình sắp bắt đầu' : 'Bạn đã đi hết hành trình';
-    $('#bar-fill').style.width = pct.toFixed(3) + '%';
-    $('#bar').setAttribute('aria-valuenow', String(Math.floor(pct)));
-    $('#pct').textContent = `${Math.floor(pct)}% COMPLETED`;
-    if (current === 'welcome' && st === 'active') $('#resume-sub').textContent = `Còn ${fmt.clock(remain)} · ${state.checkins.length} lần check-in.`;
-    if (current === 'summary' && st === 'active') { const el = $('#summary-locked .t-lead'); if (el) el.textContent = `Trang này sẽ mở khi hành trình kết thúc, còn ${fmt.clock(remain)}.`; }
+    function renderRecent() {
+        const list = state.checkins.slice().sort((a, b) => b.ts - a.ts);
+        const box = $('#recent');
+        if (!list.length) {
+            box.innerHTML = UI.empty({ icon: 'pen', title: 'Chưa có khoảnh khắc nào.', text: 'Khi bạn muốn mở mạng xã hội, hãy bấm “Ghi nhận một lần thôi thúc”.' });
+            return;
+        }
+        const multiDay = new Set(list.map((e) => fmt.dayKey(e.ts))).size > 1;
+        box.innerHTML = `<ul class="entries">${list.slice(0, 6).map((e) => entry(e, { showDay: multiDay })).join('')}</ul>` +
+            (list.length > 6 ? `<p class="t-small t-muted" style="margin-top:12px">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
+    }
 
-    if (st === 'done' && !c.summarySeen && !UI.anyDialogOpen()) {
-      c.summarySeen = true; persist();
-      UI.toast('Bạn đã đi hết 24 giờ. Cùng nhìn lại nhé.');
-      go('summary');
-    }
-  }
-  function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { state = OT.load(); renderAll(); } });
+    // live timer — always derived from saved timestamps
+    let lastStatus = null;
+    function tick() {
+        const st = status(), c = state.challenge, t = now();
+        $('#tab-live').hidden = st !== 'active';
+        if (st !== lastStatus) {
+            const prev = lastStatus; lastStatus = st;
+            if (prev !== null) { renderAll(); if (prev === 'scheduled' && st === 'active') UI.toast('Hành trình 24 giờ đã bắt đầu.'); }
+        }
+        const chip = $('#timer-chip');
+        if (st === 'active' || st === 'scheduled') {
+            chip.classList.add('is-on');
+            $('#timer-chip-time').textContent = fmt.clock(st === 'active' ? c.endAt - t : c.startAt - t);
+            $('#drawer-journey-sub').textContent = st === 'active' ? `Còn ${fmt.clock(c.endAt - t)}` : `Bắt đầu lúc ${fmt.time(c.startAt)}`;
+        } else { chip.classList.remove('is-on'); $('#drawer-journey-sub').textContent = st === 'done' ? 'Đã hoàn thành' : 'Đồng hồ và check-in nhanh'; }
+        if (st === 'none') return;
 
-  // ---------- 03 log ----------
-  function renderLog() {
-    const cs = state.checkins, st = status(), s = OT.stats(cs);
-    $('#log-add').hidden = st !== 'active';
-    if (!cs.length) {
-      const action = st === 'none' ? `<a class="btn" href="#welcome" data-section="setup">Bắt đầu thử thách</a>` : st === 'active' ? `<button class="btn" type="button" data-action="open-checkin">${icon('plus')}Ghi nhận lần đầu</button>` : '';
-      $('#log-stats').innerHTML = UI.empty({ title: 'Nhật ký của bạn đang chờ những ghi nhận đầu tiên.', text: st === 'active' ? 'Hãy check-in khi bạn muốn mở mạng xã hội.' : '', action });
-      $('#log-charts').innerHTML = '';
-    } else {
-      $('#log-stats').innerHTML = `<div class="stats">
-        ${UI.stat(s.total, 'Tổng số lần check-in', { primary: true })}
-        ${UI.stat(fmt.list(s.topApp.labels), 'Nền tảng được nhắc đến nhiều nhất', { text: true })}
-        ${UI.stat(fmt.list(s.topWindow.labels), 'Khung thời gian nhiều thôi thúc nhất', { text: true })}
-        ${UI.stat(fmt.list(s.topFeeling.labels), 'Cảm xúc được ghi nhận nhiều nhất', { text: true })}
-        ${UI.stat(s.notOpened, 'Lần lựa chọn không mở ứng dụng')}
-        ${UI.stat(s.opened, 'Lần đã mở lại mạng xã hội')}
-      </div>`;
-      const win = {};
-      cs.forEach((c) => { const w = Math.floor(new Date(c.ts).getHours() / 3); win[w] = (win[w] || 0) + 1; });
-      $('#log-charts').innerHTML = `
-        <div class="card is-wide"><h2 class="card__title">Số lần check-in theo khung giờ</h2>${UI.cols(OT.WINDOWS.map((w) => ({ n: win[w.v] || 0, label: w.l, title: w.long })), 'Biểu đồ số lần check-in theo khung 3 giờ: ' + OT.WINDOWS.map((w) => `${w.long} ${win[w.v] || 0} lần`).join(', '))}</div>
-        <div class="card"><h2 class="card__title">Cảm xúc</h2>${UI.bars(OT.FEELINGS.map((o) => ({ label: o.l, n: s.topFeeling.counts[o.v] || 0 })))}</div>
-        <div class="card"><h2 class="card__title">Nền tảng được nhắc đến</h2>${UI.bars(OT.APPS.map((o) => ({ label: o.l, n: s.topApp.counts[o.v] || 0 })))}</div>`;
-    }
-    renderTimeline();
-  }
+        const total = c.endAt - c.startAt;
+        let elapsed, remain;
+        if (st === 'scheduled') { elapsed = 0; remain = c.startAt - t; }
+        else if (st === 'active') { elapsed = t - c.startAt; remain = c.endAt - t; }
+        else { elapsed = OT.endOf(c) - c.startAt; remain = 0; }
+        const pct = Math.max(0, Math.min(100, (elapsed / total) * 100));
+        const parts = fmt.clock(remain).split(':');
+        const cd = $('#countdown');
+        const html = parts.join('<span class="colon" aria-hidden="true">:</span>');
+        if (cd.innerHTML !== html) cd.innerHTML = html;
+        cd.setAttribute('aria-label', `${st === 'scheduled' ? 'Còn tới lúc bắt đầu' : 'Thời gian còn lại'}: ${+parts[0]} giờ ${+parts[1]} phút`);
+        $('#count-sub').textContent = st === 'scheduled' ? 'Còn lại tới lúc bắt đầu' : st === 'done' ? 'Đã hoàn thành' : 'Thời gian còn lại';
+        const hour = Math.min(24, Math.floor(elapsed / 3600000) + 1);
+        $('#hour-of').innerHTML = st === 'active' ? `Bạn đang ở giờ thứ <strong>${hour}</strong> / 24` : st === 'scheduled' ? 'Hành trình sắp bắt đầu' : 'Bạn đã đi hết hành trình';
+        $('#bar-fill').style.width = pct.toFixed(3) + '%';
+        $('#bar').setAttribute('aria-valuenow', String(Math.floor(pct)));
+        $('#pct').textContent = `${Math.floor(pct)}% COMPLETED`;
+        if (current === 'welcome' && st === 'active') $('#resume-sub').textContent = `Còn ${fmt.clock(remain)} · ${state.checkins.length} lần check-in.`;
+        if (current === 'summary' && st === 'active') { const el = $('#summary-locked .t-lead'); if (el) el.textContent = `Trang này sẽ mở khi hành trình kết thúc, còn ${fmt.clock(remain)}.`; }
 
-  function renderTimeline() {
-    const daySel = $('#flt-day'), prev = daySel.value;
-    const sorted = state.checkins.slice().sort((a, b) => a.ts - b.ts);
-    const days = [...new Set(sorted.map((c) => fmt.dayKey(c.ts)))];
-    daySel.innerHTML = '<option value="">Tất cả các ngày</option>' + days.map((d) => `<option value="${d}">${esc(fmt.dayLabel(sorted.find((c) => fmt.dayKey(c.ts) === d).ts))}</option>`).join('');
-    if (days.includes(prev)) daySel.value = prev;
-    const f = { day: daySel.value, app: $('#flt-app').value, feel: $('#flt-feel').value, choice: $('#flt-choice').value };
-    const list = sorted.filter((c) => (!f.day || fmt.dayKey(c.ts) === f.day) && (!f.app || c.app === f.app) && (!f.feel || c.feeling === f.feel) && (!f.choice || c.choice === f.choice));
-    const filtered = f.day || f.app || f.feel || f.choice;
-    $('#filters').hidden = !sorted.length;
-    $('#filter-count').textContent = sorted.length ? (filtered ? `Hiển thị ${list.length}/${sorted.length} lần check-in` : `${sorted.length} lần check-in, xếp theo thời gian`) : '';
-    const box = $('#timeline-list');
-    if (!sorted.length) { box.innerHTML = UI.empty({ title: 'Chưa có ghi nhận nào.' }); return; }
-    if (!list.length) { box.innerHTML = UI.empty({ icon: 'list', title: 'Không có ghi nhận nào khớp bộ lọc.', text: 'Thử bỏ bớt điều kiện lọc.' }); return; }
-    let html = '', last = '';
-    for (const e of list) {
-      const dk = fmt.dayKey(e.ts);
-      if (dk !== last) { if (last) html += '</ul>'; html += `<h3 class="day-head">${esc(fmt.dayLabel(e.ts))}</h3><ul class="entries">`; last = dk; }
-      html += entry(e);
+        if (st === 'done' && !c.summarySeen && !UI.anyDialogOpen()) {
+            c.summarySeen = true; persist();
+            UI.toast('Bạn đã đi hết 24 giờ. Cùng nhìn lại nhé.');
+            go('summary');
+        }
     }
-    box.innerHTML = html + '</ul>';
-  }
-  ['#flt-day', '#flt-app', '#flt-feel', '#flt-choice'].forEach((s) => $(s).addEventListener('change', renderTimeline));
-  $('#filters').addEventListener('reset', () => setTimeout(renderTimeline, 0));
-  $('#filters').addEventListener('submit', (e) => e.preventDefault());
+    function loop() { tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { state = OT.load(); renderAll(); } });
 
-  // ---------- 04 summary ----------
-  function renderSummary() {
-    const st = status(), c = state.challenge, done = st === 'done';
-    $('#summary-locked').hidden = done;
-    $('#summary-main').hidden = !done;
-    if (!done) {
-      $('#summary-locked').innerHTML = UI.state({
-        icon: 'flag', title: 'Trang tổng kết đang chờ bạn',
-        text: st === 'none' ? 'Bạn chưa có hành trình nào. Trang tổng kết xuất hiện sau khi hoàn thành 24 giờ.'
-          : st === 'scheduled' ? `Hành trình sẽ bắt đầu lúc ${fmt.dateTime(c.startAt)}. Trang này mở khi 24 giờ kết thúc.`
-            : `Trang này sẽ mở khi hành trình kết thúc, còn ${fmt.clock(c.endAt - now())}.`,
-        actions: st === 'none' ? `<a class="btn btn--lg" href="#welcome" data-section="setup">Bắt đầu thử thách</a>` : `<a class="btn btn--lg" href="#journey">Quay lại hành trình</a><a class="btn btn--lg btn--secondary" href="#log">Xem nhật ký</a>`,
-      });
-      return;
+    // ---------- 03 log ----------
+    function renderLog() {
+        const cs = state.checkins, st = status(), s = OT.stats(cs);
+        $('#log-add').hidden = st !== 'active';
+        if (!cs.length) {
+            const action = st === 'none' ? `<a class="btn" href="#welcome" data-section="setup">Bắt đầu thử thách</a>` : st === 'active' ? `<button class="btn" type="button" data-action="open-checkin">${icon('plus')}Ghi nhận lần đầu</button>` : '';
+            $('#log-stats').innerHTML = UI.empty({ title: 'Nhật ký của bạn đang chờ những ghi nhận đầu tiên.', text: st === 'active' ? 'Hãy check-in khi bạn muốn mở mạng xã hội.' : '', action });
+            $('#log-charts').innerHTML = '';
+        } else {
+            $('#log-stats').innerHTML = `<div class="stats">
+                ${UI.stat(s.total, 'Tổng số lần check-in', { primary: true })}
+                ${UI.stat(fmt.list(s.topApp.labels), 'Nền tảng được nhắc đến nhiều nhất', { text: true })}
+                ${UI.stat(fmt.list(s.topWindow.labels), 'Khung thời gian nhiều thôi thúc nhất', { text: true })}
+                ${UI.stat(fmt.list(s.topFeeling.labels), 'Cảm xúc được ghi nhận nhiều nhất', { text: true })}
+                ${UI.stat(s.notOpened, 'Lần lựa chọn không mở ứng dụng')}
+                ${UI.stat(s.opened, 'Lần đã mở lại mạng xã hội')}
+            </div>`;
+            const win = {};
+            cs.forEach((c) => { const w = Math.floor(new Date(c.ts).getHours() / 3); win[w] = (win[w] || 0) + 1; });
+            $('#log-charts').innerHTML = `
+                <div class="card is-wide"><h2 class="card__title">Số lần check-in theo khung giờ</h2>${UI.cols(OT.WINDOWS.map((w) => ({ n: win[w.v] || 0, label: w.l, title: w.long })), 'Biểu đồ số lần check-in theo khung 3 giờ: ' + OT.WINDOWS.map((w) => `${w.long} ${win[w.v] || 0} lần`).join(', '))}</div>
+                <div class="card"><h2 class="card__title">Cảm xúc</h2>${UI.bars(OT.FEELINGS.map((o) => ({ label: o.l, n: s.topFeeling.counts[o.v] || 0 })))}</div>
+                <div class="card"><h2 class="card__title">Nền tảng được nhắc đến</h2>${UI.bars(OT.APPS.map((o) => ({ label: o.l, n: s.topApp.counts[o.v] || 0 })))}</div>`;
+        }
+        renderTimeline();
     }
-    const end = OT.endOf(c), dur = end - c.startAt, s = OT.stats(state.checkins);
-    const early = c.endedAt && c.endedAt < c.endAt;
-    $('#sum-lead').textContent = early
-      ? `Bạn vừa dành ${fmt.duration(dur)} để quan sát cách mình sử dụng mạng xã hội. Mỗi khoảng thời gian đều đáng được nhìn lại.`
-      : 'Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.';
-    $('#results').innerHTML =
-      UI.fact('Thời điểm bắt đầu', fmt.dateTime(c.startAt), true) +
-      UI.fact('Thời điểm kết thúc', fmt.dateTime(end), true) +
-      UI.fact('Tổng thời gian thử thách', fmt.duration(dur), true) +
-      UI.fact('Nền tảng được ghi nhận nhiều nhất', fmt.list(s.topApp.labels), true) +
-      UI.fact('Tổng số lần check-in', s.total) +
-      UI.fact('Lần lựa chọn không mở ứng dụng', s.notOpened) +
-      UI.fact('Lần đã mở lại mạng xã hội', s.opened) +
-      UI.fact('Bạn từng dự đoán khó nhất', c.hardest === 'other' ? (c.hardestOther || 'Khác') : OT.label(OT.HARDEST, c.hardest), true);
-    $$('#reflect-form textarea').forEach((ta) => { if (document.activeElement !== ta) ta.value = state.reflection[ta.dataset.q] || ''; });
-  }
-  let reflTimer = null;
-  $('#reflect-form').addEventListener('input', (e) => {
-    const ta = e.target.closest('textarea'); if (!ta) return;
-    state.reflection[ta.dataset.q] = ta.value;
-    $('#reflect-saved').textContent = 'Đang lưu...';
-    clearTimeout(reflTimer);
-    reflTimer = setTimeout(() => { $('#reflect-saved').textContent = persist() ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.'; }, 400);
-  });
-  $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
 
-  function renderAll() {
-    renderWelcome(); renderJourney(); renderLog(); renderSummary();
-    document.body.classList.toggle('has-fab', current === 'journey' && status() === 'active');
-    tick();
-  }
+    function renderTimeline() {
+        const daySel = $('#flt-day'), prev = daySel.value;
+        const sorted = state.checkins.slice().sort((a, b) => a.ts - b.ts);
+        const days = [...new Set(sorted.map((c) => fmt.dayKey(c.ts)))];
+        daySel.innerHTML = '<option value="">Tất cả các ngày</option>' + days.map((d) => `<option value="${d}">${esc(fmt.dayLabel(sorted.find((c) => fmt.dayKey(c.ts) === d).ts))}</option>`).join('');
+        if (days.includes(prev)) daySel.value = prev;
+        const f = { day: daySel.value, app: $('#flt-app').value, feel: $('#flt-feel').value, choice: $('#flt-choice').value };
+        const list = sorted.filter((c) => (!f.day || fmt.dayKey(c.ts) === f.day) && (!f.app || c.app === f.app) && (!f.feel || c.feeling === f.feel) && (!f.choice || c.choice === f.choice));
+        const filtered = f.day || f.app || f.feel || f.choice;
+        $('#filters').hidden = !sorted.length;
+        $('#filter-count').textContent = sorted.length ? (filtered ? `Hiển thị ${list.length}/${sorted.length} lần check-in` : `${sorted.length} lần check-in, xếp theo thời gian`) : '';
+        const box = $('#timeline-list');
+        if (!sorted.length) { box.innerHTML = UI.empty({ title: 'Chưa có ghi nhận nào.' }); return; }
+        if (!list.length) { box.innerHTML = UI.empty({ icon: 'list', title: 'Không có ghi nhận nào khớp bộ lọc.', text: 'Thử bỏ bớt điều kiện lọc.' }); return; }
+        let html = '', last = '';
+        for (const e of list) {
+            const dk = fmt.dayKey(e.ts);
+            if (dk !== last) { if (last) html += '</ul>'; html += `<h3 class="day-head">${esc(fmt.dayLabel(e.ts))}</h3><ul class="entries">`; last = dk; }
+            html += entry(e);
+        }
+        box.innerHTML = html + '</ul>';
+    }
+    ['#flt-day', '#flt-app', '#flt-feel', '#flt-choice'].forEach((s) => $(s).addEventListener('change', renderTimeline));
+    $('#filters').addEventListener('reset', () => setTimeout(renderTimeline, 0));
+    $('#filters').addEventListener('submit', (e) => e.preventDefault());
 
-  // ---------- setup form ----------
-  $('#setup-form').addEventListener('change', (e) => {
-    if (e.target.name === 'startMode') {
-      const later = e.target.value === 'later';
-      $('#start-at-wrap').hidden = !later;
-      if (later && !$('#start-at').value) $('#start-at').value = fmt.localInput(now() + 3600000);
-      $('#start-at').min = fmt.localInput(now());
+    // ---------- 04 summary ----------
+    function renderSummary() {
+        const st = status(), c = state.challenge, done = st === 'done';
+        $('#summary-locked').hidden = done;
+        $('#summary-main').hidden = !done;
+        if (!done) {
+            $('#summary-locked').innerHTML = UI.state({
+                icon: 'flag', title: 'Trang tổng kết đang chờ bạn',
+                text: st === 'none' ? 'Bạn chưa có hành trình nào. Trang tổng kết xuất hiện sau khi hoàn thành 24 giờ.'
+                    : st === 'scheduled' ? `Hành trình sẽ bắt đầu lúc ${fmt.dateTime(c.startAt)}. Trang này mở khi 24 giờ kết thúc.`
+                        : `Trang này sẽ mở khi hành trình kết thúc, còn ${fmt.clock(c.endAt - now())}.`,
+                actions: st === 'none' ? `<a class="btn btn--lg" href="#welcome" data-section="setup">Bắt đầu thử thách</a>` : `<a class="btn btn--lg" href="#journey">Quay lại hành trình</a><a class="btn btn--lg btn--secondary" href="#log">Xem nhật ký</a>`,
+            });
+            return;
+        }
+        const end = OT.endOf(c), dur = end - c.startAt, s = OT.stats(state.checkins);
+        const early = c.endedAt && c.endedAt < c.endAt;
+        $('#sum-lead').textContent = early
+            ? `Bạn vừa dành ${fmt.duration(dur)} để quan sát cách mình sử dụng mạng xã hội. Mỗi khoảng thời gian đều đáng được nhìn lại.`
+            : 'Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.';
+        $('#results').innerHTML =
+            UI.fact('Thời điểm bắt đầu', fmt.dateTime(c.startAt), true) +
+            UI.fact('Thời điểm kết thúc', fmt.dateTime(end), true) +
+            UI.fact('Tổng thời gian thử thách', fmt.duration(dur), true) +
+            UI.fact('Nền tảng được ghi nhận nhiều nhất', fmt.list(s.topApp.labels), true) +
+            UI.fact('Tổng số lần check-in', s.total) +
+            UI.fact('Lần lựa chọn không mở ứng dụng', s.notOpened) +
+            UI.fact('Lần đã mở lại mạng xã hội', s.opened) +
+            UI.fact('Bạn từng dự đoán khó nhất', c.hardest === 'other' ? (c.hardestOther || 'Khác') : OT.label(OT.HARDEST, c.hardest), true);
+        $$('#reflect-form textarea').forEach((ta) => { if (document.activeElement !== ta) ta.value = state.reflection[ta.dataset.q] || ''; });
     }
-    if (e.target.name === 'hardest') $('#hardest-other-wrap').hidden = e.target.value !== 'other';
-    const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
-    if (!$('#setup-errors').hidden) validateSetup(false);
-  });
-  function validateSetup(showSummary) {
-    const f = $('#setup-form');
-    const platforms = $$('input[name="platform"]:checked', f).map((i) => i.value);
-    const mode = ($('input[name="startMode"]:checked', f) || {}).value || 'now';
-    const hardest = ($('input[name="hardest"]:checked', f) || {}).value || '';
-    const errors = [];
-    let startAt = now();
-    if (!platforms.length) errors.push({ id: 'f-platforms', label: 'Chọn ít nhất một nền tảng muốn tạm dừng.' });
-    if (mode === 'later') {
-      const ts = $('#start-at').value ? new Date($('#start-at').value).getTime() : NaN;
-      if (!Number.isFinite(ts) || ts <= now() || ts > now() + 7 * OT.DAY_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
-      else startAt = ts;
-    }
-    if (!hardest) errors.push({ id: 'f-hardest', label: 'Chọn điều bạn nghĩ sẽ khó nhất.' });
-    ['f-platforms', 'f-start', 'f-hardest'].forEach((id) => UI.markField($('#' + id), errors.some((e) => e.id === id)));
-    $('#start-at').toggleAttribute('aria-invalid', errors.some((e) => e.id === 'f-start'));
-    UI.errorSummary($('#setup-errors'), errors, errors.length ? `Còn ${errors.length} mục cần hoàn thành trước khi bắt đầu` : '');
-    if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#setup-errors').focus({ preventScroll: true }); }
-    return { ok: !errors.length, platforms, mode, hardest, startAt };
-  }
-  $('#setup-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = validateSetup(true);
-    if (!v.ok) return;
-    state = OT.blank();
-    state.challenge = {
-      id: OT.uid(), platforms: v.platforms, hardest: v.hardest,
-      hardestOther: v.hardest === 'other' ? $('#hardest-other').value.trim().slice(0, 120) : '',
-      startAt: v.startAt, endAt: v.startAt + OT.DAY_MS, endedAt: null, createdAt: now(), summarySeen: false,
-    };
-    if (!persist()) UI.toast('Không lưu được vào trình duyệt. Hành trình chỉ giữ trong lúc trang còn mở.', { type: 'error' });
-    else UI.toast(v.mode === 'later' ? `Đã hẹn giờ bắt đầu lúc ${fmt.dateTime(v.startAt)}.` : 'Hành trình 24 giờ đã bắt đầu. Chúc bạn một ngày nhẹ nhàng.');
-    lastStatus = null;
-    go('journey');
-  });
-
-  // ---------- check-in sheet ----------
-  let editingId = null;
-  const GROUPS = ['app', 'context', 'feeling', 'choice'];
-  function updateCiProgress() {
-    const n = GROUPS.filter((k) => $(`#checkin-form input[name="${k}"]:checked`)).length;
-    $('#ci-progress').style.width = (n / 4) * 100 + '%';
-    $('#ci-submit').textContent = editingId ? 'LƯU THAY ĐỔI' : n === 4 ? 'LƯU CHECK-IN' : `LƯU CHECK-IN (${n}/4)`;
-  }
-  function openCheckin(id) {
-    const st = status();
-    if (!id && st !== 'active') {
-      if (st === 'none') { UI.toast('Hãy bắt đầu hành trình trước khi check-in.', { type: 'info' }); go('welcome', 'setup'); }
-      else UI.toast(st === 'scheduled' ? 'Hành trình chưa bắt đầu.' : 'Hành trình đã kết thúc.', { type: 'info' });
-      return;
-    }
-    const f = $('#checkin-form');
-    f.reset();
-    $$('.field', f).forEach((fs) => UI.markField(fs, false));
-    UI.errorSummary($('#ci-errors'), []);
-    editingId = id || null;
-    const e = id ? state.checkins.find((x) => x.id === id) : null;
-    $('#ci-title').textContent = e ? 'Chỉnh sửa check-in' : 'Ghi nhận một lần thôi thúc';
-    $('#ci-sub').textContent = e ? `Ghi lúc ${fmt.dateTime(e.ts)}` : `Thời điểm: ${fmt.dateTime(now())} (tự động lưu)`;
-    $('#ci-ts-wrap').hidden = !e;
-    if (e) {
-      GROUPS.forEach((k) => { const r = $(`input[name="${k}"][value="${e[k]}"]`, f); if (r) r.checked = true; });
-      $('#ci-note').value = e.note || '';
-      $('#ci-ts').value = fmt.localInput(e.ts);
-      $('#ci-ts').max = fmt.localInput(now());
-    }
-    $('#ci-count').textContent = `${$('#ci-note').value.length}/500`;
-    updateCiProgress();
-    UI.openDialog($('#dlg-checkin'));
-    $('#checkin-body').scrollTop = 0;
-  }
-  $('#checkin-form').addEventListener('change', (e) => {
-    const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
-    updateCiProgress();
-    if (!$('#ci-errors').hidden) validateCheckin();
-  });
-  $('#checkin-form').addEventListener('input', (e) => { if (e.target.id === 'ci-note') $('#ci-count').textContent = `${e.target.value.length}/500`; });
-  function validateCheckin() {
-    const f = $('#checkin-form'), vals = {}, errors = [];
-    const names = { app: 'Câu 1: chọn ứng dụng bạn muốn mở.', context: 'Câu 2: chọn điều đang xảy ra.', feeling: 'Câu 3: chọn cảm xúc của bạn.', choice: 'Câu 4: chọn điều bạn đã làm.' };
-    GROUPS.forEach((k) => {
-      const r = $(`input[name="${k}"]:checked`, f);
-      UI.markField($(`#g-${k}`), !r);
-      if (r) vals[k] = r.value; else errors.push({ id: `g-${k}`, label: names[k] });
+    let reflTimer = null;
+    $('#reflect-form').addEventListener('input', (e) => {
+        const ta = e.target.closest('textarea'); if (!ta) return;
+        state.reflection[ta.dataset.q] = ta.value;
+        $('#reflect-saved').textContent = 'Đang lưu...';
+        clearTimeout(reflTimer);
+        reflTimer = setTimeout(() => { $('#reflect-saved').textContent = persist() ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.'; }, 400);
     });
-    UI.errorSummary($('#ci-errors'), errors, errors.length ? `Còn ${errors.length} câu chưa chọn` : '');
-    return { ok: !errors.length, vals, errors };
-  }
-  $('#checkin-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const v = validateCheckin();
-    if (!v.ok) { $('#checkin-body').scrollTop = 0; $('#ci-errors').focus({ preventScroll: true }); return; }
-    const note = $('#ci-note').value.trim().slice(0, 500);
-    if (editingId) {
-      const it = state.checkins.find((x) => x.id === editingId);
-      if (it) {
-        Object.assign(it, v.vals, { note, updatedAt: now() });
-        const ts = new Date($('#ci-ts').value).getTime();
-        if (Number.isFinite(ts) && ts <= now() + 60000) it.ts = ts;
-      }
-    } else {
-      state.checkins.push({ id: OT.uid(), ts: now(), ...v.vals, note, createdAt: now(), updatedAt: null });
+    $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
+
+    function renderAll() {
+        renderWelcome(); renderJourney(); renderLog(); renderSummary();
+        document.body.classList.toggle('has-fab', current === 'journey' && status() === 'active');
+        tick();
     }
-    const ok = persist();
-    UI.closeDialog($('#dlg-checkin'));
-    renderAll();
-    if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
-    else UI.toast(editingId ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
-  });
 
-  // ---------- detail / delete ----------
-  let detailId = null;
-  function openDetail(id) {
-    const e = state.checkins.find((x) => x.id === id); if (!e) return;
-    detailId = id;
-    $('#dt-sub').textContent = `${fmt.dayLabel(e.ts)} · ${fmt.time(e.ts)}`;
-    const row = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
-    $('#dt-list').innerHTML = row('Ứng dụng muốn mở', OT.label(OT.APPS, e.app)) + row('Điều đang xảy ra', OT.label(OT.CONTEXTS, e.context)) +
-      row('Cảm xúc', OT.label(OT.FEELINGS, e.feeling)) + row('Lựa chọn của bạn', OT.label(OT.CHOICES, e.choice)) +
-      row('Ghi chú', e.note || '—') + row('Mã bản ghi', e.id.slice(0, 8)) + (e.updatedAt ? row('Chỉnh sửa lần cuối', fmt.dateTime(e.updatedAt)) : '');
-    UI.openDialog($('#dlg-detail'));
-  }
-  $('#dt-edit').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); openCheckin(id); });
-  $('#dt-delete').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); removeEntry(id); });
-  async function removeEntry(id) {
-    const idx = state.checkins.findIndex((x) => x.id === id); if (idx < 0) return;
-    const e = state.checkins[idx];
-    if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
-    state.checkins.splice(idx, 1); persist(); renderAll();
-    UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); UI.toast('Đã khôi phục bản ghi.'); } } });
-  }
-
-  // ---------- exports ----------
-  let busy = false;
-  async function doExport(kind, btn) {
-    if (busy) return;
-    if (!state.challenge) { UI.toast('Chưa có hành trình nào để xuất.', { type: 'info' }); return; }
-    busy = true;
-    UI.setLoading(btn, true, kind === 'png' ? 'Đang tạo ảnh...' : kind === 'pdf' ? 'Đang tạo PDF...' : 'Đang chuẩn bị...');
-    const stamp = fmt.dayKey(state.challenge.startAt);
-    try {
-      if (kind === 'json') report(await OT.exporter.deliver(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state)), 'dữ liệu JSON');
-      else if (kind === 'pdf') report(await OT.exporter.deliver(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state)), 'nhật ký PDF');
-      else if (kind === 'png') {
-        const blob = await OT.exporter.summaryPNG(state);
-        const img = $('#pv-img');
-        if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-        img.src = img.dataset.url = URL.createObjectURL(blob);
-        $('#pv-save').onclick = async (ev) => { UI.setLoading(ev.currentTarget, true, 'Đang lưu...'); const b = ev.currentTarget; report(await OT.exporter.deliver(`offline-tracker-tong-ket-${stamp}.png`, blob), 'ảnh tổng kết'); UI.setLoading(b, false); };
-        UI.openDialog($('#dlg-preview'));
-      }
-    } catch (err) {
-      console.error(err);
-      UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
-    } finally { busy = false; UI.setLoading(btn, false); }
-  }
-  function report(res, what) {
-    if (res === 'saved') UI.toast(`Đã tải ${what}.`);
-    else if (res === 'declined') UI.toast('Đã hủy tải xuống.', { type: 'info' });
-    else if (res === 'busy') UI.toast('Đang có một yêu cầu tải xuống, hãy thử lại sau giây lát.', { type: 'info' });
-    else if (res === 'host') UI.toast('Ứng dụng này chưa hỗ trợ lưu file. Hãy mở trang bằng trình duyệt.', { type: 'error' });
-    else UI.toast('Trình duyệt chặn tải xuống. Hãy thử trình duyệt khác.', { type: 'error' });
-  }
-
-  // ---------- global click handling ----------
-  document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-action],[data-section],[data-view],[data-edit],[data-del]');
-    if (!t) return;
-    if (t.dataset.section) {
-      e.preventDefault();
-      const page = (t.getAttribute('href') || '#' + current).replace('#', '');
-      go(PAGES.includes(page) ? page : current, t.dataset.section);
-      return;
+    // ---------- setup form ----------
+    $('#setup-form').addEventListener('change', (e) => {
+        if (e.target.name === 'startMode') {
+            const later = e.target.value === 'later';
+            $('#start-at-wrap').hidden = !later;
+            if (later && !$('#start-at').value) $('#start-at').value = fmt.localInput(now() + 3600000);
+            $('#start-at').min = fmt.localInput(now());
+        }
+        if (e.target.name === 'hardest') $('#hardest-other-wrap').hidden = e.target.value !== 'other';
+        const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
+        if (!$('#setup-errors').hidden) validateSetup(false);
+    });
+    function validateSetup(showSummary) {
+        const f = $('#setup-form');
+        const platforms = $$('input[name="platform"]:checked', f).map((i) => i.value);
+        const mode = ($('input[name="startMode"]:checked', f) || {}).value || 'now';
+        const hardest = ($('input[name="hardest"]:checked', f) || {}).value || '';
+        const errors = [];
+        let startAt = now();
+        if (!platforms.length) errors.push({ id: 'f-platforms', label: 'Chọn ít nhất một nền tảng muốn tạm dừng.' });
+        if (mode === 'later') {
+            const ts = $('#start-at').value ? new Date($('#start-at').value).getTime() : NaN;
+            if (!Number.isFinite(ts) || ts <= now() || ts > now() + 7 * OT.DAY_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
+            else startAt = ts;
+        }
+        if (!hardest) errors.push({ id: 'f-hardest', label: 'Chọn điều bạn nghĩ sẽ khó nhất.' });
+        ['f-platforms', 'f-start', 'f-hardest'].forEach((id) => UI.markField($('#' + id), errors.some((e) => e.id === id)));
+        $('#start-at').toggleAttribute('aria-invalid', errors.some((e) => e.id === 'f-start'));
+        UI.errorSummary($('#setup-errors'), errors, errors.length ? `Còn ${errors.length} mục cần hoàn thành trước khi bắt đầu` : '');
+        if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#setup-errors').focus({ preventScroll: true }); }
+        return { ok: !errors.length, platforms, mode, hardest, startAt };
     }
-    if (t.dataset.view) return openDetail(t.dataset.view);
-    if (t.dataset.edit) return openCheckin(t.dataset.edit);
-    if (t.dataset.del) return removeEntry(t.dataset.del);
-    const a = t.dataset.action;
-    if (a === 'open-checkin') openCheckin();
-    else if (a === 'start-now') {
-      const c = state.challenge; if (!c) return;
-      c.startAt = now(); c.endAt = c.startAt + OT.DAY_MS; persist(); renderAll(); UI.toast('Hành trình 24 giờ đã bắt đầu.');
-    } else if (a === 'end-early') {
-      if (!await UI.confirm('Kết thúc hành trình sớm?', 'Không sao cả, mọi trải nghiệm đều đáng được nhìn lại. Nhật ký và thời gian bạn đã đi qua vẫn được giữ để tổng kết.', 'Kết thúc và tổng kết')) return;
-      state.challenge.endedAt = now(); state.challenge.summarySeen = true; persist(); go('summary');
-    } else if (a === 'new-journey') {
-      if (!await UI.confirm('Bắt đầu hành trình mới?', 'Hành trình hiện tại, các check-in và phần tự phản tư trên thiết bị này sẽ bị xóa. Nếu muốn giữ lại, hãy tải nhật ký PDF trước.', 'Xóa và bắt đầu lại')) return;
-      state = OT.blank(); persist(); lastStatus = null; resetSetupForm();
-      go('welcome', 'setup'); UI.toast('Sẵn sàng cho một hành trình mới.');
-    } else if (a === 'wipe') {
-      if (!await UI.confirm('Xóa toàn bộ dữ liệu?', 'Mọi hành trình, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
-      OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm();
-      go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
-    } else if (a === 'export-pdf') doExport('pdf', t);
-    else if (a === 'export-png') doExport('png', t);
-    else if (a === 'export-json') doExport('json', t);
-  });
-  function resetSetupForm() {
-    const f = $('#setup-form'); f.reset();
-    $('#start-at-wrap').hidden = true; $('#hardest-other-wrap').hidden = true;
-    $$('.field', f).forEach((fs) => UI.markField(fs, false));
-    UI.errorSummary($('#setup-errors'), []);
-  }
+    $('#setup-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = validateSetup(true);
+        if (!v.ok) return;
+        state = OT.blank();
+        state.challenge = {
+            id: OT.uid(), platforms: v.platforms, hardest: v.hardest,
+            hardestOther: v.hardest === 'other' ? $('#hardest-other').value.trim().slice(0, 120) : '',
+            startAt: v.startAt, endAt: v.startAt + OT.DAY_MS, endedAt: null, createdAt: now(), summarySeen: false,
+        };
+        if (!persist()) UI.toast('Không lưu được vào trình duyệt. Hành trình chỉ giữ trong lúc trang còn mở.', { type: 'error' });
+        else UI.toast(v.mode === 'later' ? `Đã hẹn giờ bắt đầu lúc ${fmt.dateTime(v.startAt)}.` : 'Hành trình 24 giờ đã bắt đầu. Chúc bạn một ngày nhẹ nhàng.');
+        lastStatus = null;
+        go('journey');
+    });
 
-  window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { state = OT.load(); lastStatus = null; renderAll(); } });
+    // ---------- check-in sheet ----------
+    let editingId = null;
+    const GROUPS = ['app', 'context', 'feeling', 'choice'];
+    function updateCiProgress() {
+        const n = GROUPS.filter((k) => $(`#checkin-form input[name="${k}"]:checked`)).length;
+        $('#ci-progress').style.width = (n / 4) * 100 + '%';
+        $('#ci-submit').textContent = editingId ? 'LƯU THAY ĐỔI' : n === 4 ? 'LƯU CHECK-IN' : `LƯU CHECK-IN (${n}/4)`;
+    }
+    function openCheckin(id) {
+        const st = status();
+        if (!id && st !== 'active') {
+            if (st === 'none') { UI.toast('Hãy bắt đầu hành trình trước khi check-in.', { type: 'info' }); go('welcome', 'setup'); }
+            else UI.toast(st === 'scheduled' ? 'Hành trình chưa bắt đầu.' : 'Hành trình đã kết thúc.', { type: 'info' });
+            return;
+        }
+        const f = $('#checkin-form');
+        f.reset();
+        $$('.field', f).forEach((fs) => UI.markField(fs, false));
+        UI.errorSummary($('#ci-errors'), []);
+        editingId = id || null;
+        const e = id ? state.checkins.find((x) => x.id === id) : null;
+        $('#ci-title').textContent = e ? 'Chỉnh sửa check-in' : 'Ghi nhận một lần thôi thúc';
+        $('#ci-sub').textContent = e ? `Ghi lúc ${fmt.dateTime(e.ts)}` : `Thời điểm: ${fmt.dateTime(now())} (tự động lưu)`;
+        $('#ci-ts-wrap').hidden = !e;
+        if (e) {
+            GROUPS.forEach((k) => { const r = $(`input[name="${k}"][value="${e[k]}"]`, f); if (r) r.checked = true; });
+            $('#ci-note').value = e.note || '';
+            $('#ci-ts').value = fmt.localInput(e.ts);
+            $('#ci-ts').max = fmt.localInput(now());
+        }
+        $('#ci-count').textContent = `${$('#ci-note').value.length}/500`;
+        updateCiProgress();
+        UI.openDialog($('#dlg-checkin'));
+        $('#checkin-body').scrollTop = 0;
+    }
+    $('#checkin-form').addEventListener('change', (e) => {
+        const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
+        updateCiProgress();
+        if (!$('#ci-errors').hidden) validateCheckin();
+    });
+    $('#checkin-form').addEventListener('input', (e) => { if (e.target.id === 'ci-note') $('#ci-count').textContent = `${e.target.value.length}/500`; });
+    function validateCheckin() {
+        const f = $('#checkin-form'), vals = {}, errors = [];
+        const names = { app: 'Câu 1: chọn ứng dụng bạn muốn mở.', context: 'Câu 2: chọn điều đang xảy ra.', feeling: 'Câu 3: chọn cảm xúc của bạn.', choice: 'Câu 4: chọn điều bạn đã làm.' };
+        GROUPS.forEach((k) => {
+            const r = $(`input[name="${k}"]:checked`, f);
+            UI.markField($(`#g-${k}`), !r);
+            if (r) vals[k] = r.value; else errors.push({ id: `g-${k}`, label: names[k] });
+        });
+        UI.errorSummary($('#ci-errors'), errors, errors.length ? `Còn ${errors.length} câu chưa chọn` : '');
+        return { ok: !errors.length, vals, errors };
+    }
+    $('#checkin-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const v = validateCheckin();
+        if (!v.ok) { $('#checkin-body').scrollTop = 0; $('#ci-errors').focus({ preventScroll: true }); return; }
+        const note = $('#ci-note').value.trim().slice(0, 500);
+        if (editingId) {
+            const it = state.checkins.find((x) => x.id === editingId);
+            if (it) {
+                Object.assign(it, v.vals, { note, updatedAt: now() });
+                const ts = new Date($('#ci-ts').value).getTime();
+                if (Number.isFinite(ts) && ts <= now() + 60000) it.ts = ts;
+            }
+        } else {
+            state.checkins.push({ id: OT.uid(), ts: now(), ...v.vals, note, createdAt: now(), updatedAt: null });
+        }
+        const ok = persist();
+        UI.closeDialog($('#dlg-checkin'));
+        renderAll();
+        if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
+        else UI.toast(editingId ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
+    });
 
-  function reveal() {
-    const els = $$('.reveal');
-    if (!('IntersectionObserver' in window)) { document.documentElement.classList.add('no-io'); return; }
-    const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('is-in'); io.unobserve(x.target); } }), { threshold: 0.1 });
-    els.forEach((el, i) => { el.style.transitionDelay = (i % 4) * 60 + 'ms'; io.observe(el); });
-  }
-  function registerSW() {
-    try {
-      const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
-      if ('serviceWorker' in navigator && secure) navigator.serviceWorker.register('sw.js').catch(() => {});
-    } catch (e) { /* sandboxed frame */ }
-  }
+    // ---------- detail / delete ----------
+    let detailId = null;
+    function openDetail(id) {
+        const e = state.checkins.find((x) => x.id === id); if (!e) return;
+        detailId = id;
+        $('#dt-sub').textContent = `${fmt.dayLabel(e.ts)} · ${fmt.time(e.ts)}`;
+        const row = (k, v) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+        $('#dt-list').innerHTML = row('Ứng dụng muốn mở', OT.label(OT.APPS, e.app)) + row('Điều đang xảy ra', OT.label(OT.CONTEXTS, e.context)) +
+            row('Cảm xúc', OT.label(OT.FEELINGS, e.feeling)) + row('Lựa chọn của bạn', OT.label(OT.CHOICES, e.choice)) +
+            row('Ghi chú', e.note || '—') + row('Mã bản ghi', e.id.slice(0, 8)) + (e.updatedAt ? row('Chỉnh sửa lần cuối', fmt.dateTime(e.updatedAt)) : '');
+        UI.openDialog($('#dlg-detail'));
+    }
+    $('#dt-edit').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); openCheckin(id); });
+    $('#dt-delete').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); removeEntry(id); });
+    async function removeEntry(id) {
+        const idx = state.checkins.findIndex((x) => x.id === id); if (idx < 0) return;
+        const e = state.checkins[idx];
+        if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
+        state.checkins.splice(idx, 1); persist(); renderAll();
+        UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); UI.toast('Đã khôi phục bản ghi.'); } } });
+    }
 
-  // hide the floating button while the in-page check-in button is on screen (no duplicate CTAs)
-  function watchCta() {
-    const btn = $('#checkin-band .btn');
-    if (!btn || !('IntersectionObserver' in window)) return;
-    new IntersectionObserver((en) => document.body.classList.toggle('fab-hold', en[0].isIntersecting), { threshold: 0.4 }).observe(btn);
-  }
+    // ---------- exports ----------
+    let busy = false;
+    async function doExport(kind, btn) {
+        if (busy) return;
+        if (!state.challenge) { UI.toast('Chưa có hành trình nào để xuất.', { type: 'info' }); return; }
+        busy = true;
+        UI.setLoading(btn, true, kind === 'png' ? 'Đang tạo ảnh...' : kind === 'pdf' ? 'Đang tạo PDF...' : 'Đang chuẩn bị...');
+        const stamp = fmt.dayKey(state.challenge.startAt);
+        try {
+            if (kind === 'json') report(await OT.exporter.deliver(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state)), 'dữ liệu JSON');
+            else if (kind === 'pdf') report(await OT.exporter.deliver(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state)), 'nhật ký PDF');
+            else if (kind === 'png') {
+                const blob = await OT.exporter.summaryPNG(state);
+                const img = $('#pv-img');
+                if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+                img.src = img.dataset.url = URL.createObjectURL(blob);
+                $('#pv-save').onclick = async (ev) => { UI.setLoading(ev.currentTarget, true, 'Đang lưu...'); const b = ev.currentTarget; report(await OT.exporter.deliver(`offline-tracker-tong-ket-${stamp}.png`, blob), 'ảnh tổng kết'); UI.setLoading(b, false); };
+                UI.openDialog($('#dlg-preview'));
+            }
+        } catch (err) {
+            console.error(err);
+            UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
+        } finally { busy = false; UI.setLoading(btn, false); }
+    }
+    function report(res, what) {
+        if (res === 'saved') UI.toast(`Đã tải ${what}.`);
+        else if (res === 'declined') UI.toast('Đã hủy tải xuống.', { type: 'info' });
+        else if (res === 'busy') UI.toast('Đang có một yêu cầu tải xuống, hãy thử lại sau giây lát.', { type: 'info' });
+        else if (res === 'host') UI.toast('Ứng dụng này chưa hỗ trợ lưu file. Hãy mở trang bằng trình duyệt.', { type: 'error' });
+        else UI.toast('Trình duyệt chặn tải xuống. Hãy thử trình duyệt khác.', { type: 'error' });
+    }
 
-  // ---------- boot ----------
-  UI.wireDialogs();
-  buildStatic();
-  reveal();
-  route();
-  started = true;
-  loop();
-  registerSW();
-  watchCta();
-  window.__OT_APP = { getState: () => state, renderAll };
+    // ---------- global click handling ----------
+    document.addEventListener('click', async (e) => {
+        const t = e.target.closest('[data-action],[data-section],[data-view],[data-edit],[data-del]');
+        if (!t) return;
+        if (t.dataset.section) {
+            e.preventDefault();
+            const page = (t.getAttribute('href') || '#' + current).replace('#', '');
+            go(PAGES.includes(page) ? page : current, t.dataset.section);
+            return;
+        }
+        if (t.dataset.view) return openDetail(t.dataset.view);
+        if (t.dataset.edit) return openCheckin(t.dataset.edit);
+        if (t.dataset.del) return removeEntry(t.dataset.del);
+        const a = t.dataset.action;
+        if (a === 'open-checkin') openCheckin();
+        else if (a === 'start-now') {
+            const c = state.challenge; if (!c) return;
+            c.startAt = now(); c.endAt = c.startAt + OT.DAY_MS; persist(); renderAll(); UI.toast('Hành trình 24 giờ đã bắt đầu.');
+        } else if (a === 'end-early') {
+            if (!await UI.confirm('Kết thúc hành trình sớm?', 'Không sao cả, mọi trải nghiệm đều đáng được nhìn lại. Nhật ký và thời gian bạn đã đi qua vẫn được giữ để tổng kết.', 'Kết thúc và tổng kết')) return;
+            state.challenge.endedAt = now(); state.challenge.summarySeen = true; persist(); go('summary');
+        } else if (a === 'new-journey') {
+            if (!await UI.confirm('Bắt đầu hành trình mới?', 'Hành trình hiện tại, các check-in và phần tự phản tư trên thiết bị này sẽ bị xóa. Nếu muốn giữ lại, hãy tải nhật ký PDF trước.', 'Xóa và bắt đầu lại')) return;
+            state = OT.blank(); persist(); lastStatus = null; resetSetupForm();
+            go('welcome', 'setup'); UI.toast('Sẵn sàng cho một hành trình mới.');
+        } else if (a === 'wipe') {
+            if (!await UI.confirm('Xóa toàn bộ dữ liệu?', 'Mọi hành trình, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
+            OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm();
+            go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
+        } else if (a === 'export-pdf') doExport('pdf', t);
+        else if (a === 'export-png') doExport('png', t);
+        else if (a === 'export-json') doExport('json', t);
+    });
+    function resetSetupForm() {
+        const f = $('#setup-form'); f.reset();
+        $('#start-at-wrap').hidden = true; $('#hardest-other-wrap').hidden = true;
+        $$('.field', f).forEach((fs) => UI.markField(fs, false));
+        UI.errorSummary($('#setup-errors'), []);
+    }
+
+    window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { state = OT.load(); lastStatus = null; renderAll(); } });
+
+    function reveal() {
+        const els = $$('.reveal');
+        if (!('IntersectionObserver' in window)) { document.documentElement.classList.add('no-io'); return; }
+        const io = new IntersectionObserver((en) => en.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('is-in'); io.unobserve(x.target); } }), { threshold: 0.1 });
+        els.forEach((el, i) => { el.style.transitionDelay = (i % 4) * 60 + 'ms'; io.observe(el); });
+    }
+    function registerSW() {
+        try {
+            const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
+            if ('serviceWorker' in navigator && secure) navigator.serviceWorker.register('sw.js').catch(() => {});
+        } catch (e) { /* sandboxed frame */ }
+    }
+
+    // hide the floating button while the in-page check-in button is on screen (no duplicate CTAs)
+    function watchCta() {
+        const btn = $('#checkin-band .btn');
+        if (!btn || !('IntersectionObserver' in window)) return;
+        new IntersectionObserver((en) => document.body.classList.toggle('fab-hold', en[0].isIntersecting), { threshold: 0.4 }).observe(btn);
+    }
+
+    // ---------- boot ----------
+    UI.wireDialogs();
+    buildStatic();
+    reveal();
+    route();
+    started = true;
+    loop();
+    registerSW();
+    watchCta();
+    window.__OT_APP = { getState: () => state, renderAll };
 })();

@@ -17,14 +17,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 const TEXT = /^(text|application\/(json|manifest|xml)|image\/svg)/;
 
 createServer(async (req, res) => {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (p.endsWith('/')) p += 'index.html';
-  const file = normalize(join(root, p));
-  if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-  let body, status = 200, type;
-  try { body = await readFile(file); type = TYPES[extname(file)] || 'application/octet-stream'; }
-  catch { status = 404; body = await readFile(join(root, '404.html')); type = TYPES['.html']; }
-  const headers = { ...security, 'Content-Type': type, 'Cache-Control': 'no-cache' };
-  if (TEXT.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); headers['Content-Encoding'] = 'gzip'; headers['Vary'] = 'Accept-Encoding'; }
-  res.writeHead(status, headers).end(body);
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = normalize(join(root, p));
+    if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+    let body, status = 200, type;
+    try { body = await readFile(file); type = TYPES[extname(file)] || 'application/octet-stream'; }
+    catch { status = 404; body = await readFile(join(root, '404.html')); type = TYPES['.html']; }
+    const headers = { ...security, 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    if (TEXT.test(type) && /gzip/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); headers['Content-Encoding'] = 'gzip'; headers['Vary'] = 'Accept-Encoding'; }
+    res.writeHead(status, headers).end(body);
 }).listen(port, () => console.log(`OFFLINE TRACKER: http://localhost:${port}/`));

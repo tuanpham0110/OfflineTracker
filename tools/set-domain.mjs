@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const raw = process.argv[2];
 if (!raw || !/^https:\/\//.test(raw) || /localhost|127\.0\.0\.1/.test(raw)) {
-  console.error('Cần URL công khai dạng https://… (không dùng localhost).');
-  process.exit(1);
+    console.error('Cần URL công khai dạng https://… (không dùng localhost).');
+    process.exit(1);
 }
 const base = raw.endsWith('/') ? raw : raw + '/';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,7 +25,7 @@ writeFileSync(indexPath, html);
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${base}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
+    <url><loc>${base}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>1.0</priority></url>
 </urlset>
 `);
 writeFileSync(join(root, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${base}sitemap.xml\n`);
