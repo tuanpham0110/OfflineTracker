@@ -440,6 +440,8 @@
         const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
         if (!$('#setup-errors').hidden) validateSetup(false);
     });
+    // a journey may be scheduled up to 7 days ahead, however long a journey lasts (DAY_MS)
+    const MAX_SCHEDULE_MS = 7 * 24 * 60 * 60 * 1000;
     function validateSetup(showSummary) {
         const f = $('#setup-form');
         const platforms = $$('input[name="platform"]:checked', f).map((i) => i.value);
@@ -450,7 +452,7 @@
         if (!platforms.length) errors.push({ id: 'f-platforms', label: 'Chọn ít nhất một nền tảng muốn tạm dừng.' });
         if (mode === 'later') {
             const ts = $('#start-at').value ? new Date($('#start-at').value).getTime() : NaN;
-            if (!Number.isFinite(ts) || ts <= now() || ts > now() + 7 * OT.DAY_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
+            if (!Number.isFinite(ts) || ts <= now() || ts > now() + MAX_SCHEDULE_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
             else startAt = ts;
         }
         if (!hardest) errors.push({ id: 'f-hardest', label: 'Chọn điều bạn nghĩ sẽ khó nhất.' });
