@@ -609,8 +609,14 @@
         const idx = state.checkins.findIndex((x) => x.id === id); if (idx < 0) return;
         const e = state.checkins[idx];
         if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
+        const cid = state.challenge && state.challenge.id;
         state.checkins.splice(idx, 1); persist(); renderAll();
-        UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); UI.toast('Đã khôi phục bản ghi.'); } } });
+        UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => {
+            // only restore into the same journey (not one started or wiped in the meantime)
+            if (!state.challenge || state.challenge.id !== cid) { UI.toast('Không thể hoàn tác vì hành trình đã thay đổi.', { type: 'info' }); return; }
+            if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); }
+            UI.toast('Đã khôi phục bản ghi.');
+        } } });
     }
 
     // ---------- exports ----------
