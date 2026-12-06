@@ -9,8 +9,10 @@ Cần Node.js 18+ (không phải cài thêm gói nào):
 
 ```bash
 npm start            # hoặc: node tools/serve.mjs 5173
-# mở http://localhost:5173/
+# mở http://127.0.0.1:5173/
 ```
+
+Server chỉ nghe trên `127.0.0.1`. Muốn thử bằng điện thoại trong cùng mạng LAN: `node tools/serve.mjs 5173 --host 0.0.0.0` (khi đó máy khác trong mạng truy cập được, nhưng server vẫn không phục vụ file ngoài thư mục dự án hay file/thư mục bắt đầu bằng dấu chấm như `.git`).
 
 Không có Node? Dùng `python3 -m http.server 5173` trong thư mục này. (Mở trực tiếp file `index.html` cũng chạy, nhưng PWA/offline chỉ hoạt động khi chạy qua http.)
 
@@ -24,9 +26,13 @@ Không có Node? Dùng `python3 -m http.server 5173` trong thư mục này. (M�
 
 **Vercel:** `npx vercel --prod` trong thư mục dự án (Framework preset: *Other*, Output directory: `.`), hoặc đẩy lên GitHub rồi Import trên vercel.com.
 
-**GitHub Pages:** đẩy lên một repo → Settings → Pages → Deploy from branch `main` / root.
+**GitHub Pages:** đẩy lên một repo → Settings → Pages → Deploy from branch `main` / root. GitHub Pages không đọc `_headers`, nên site chạy được nhưng **không có** CSP/HSTS/cache header như trên Netlify/Vercel.
 
 HTTPS là bắt buộc để service worker (dùng offline) hoạt động — cả ba nền tảng trên đều có sẵn.
+
+**Trước mỗi lần deploy:** chạy `npm run sync` (xem mục *Version tài nguyên và header* bên dưới). `npm run sync:check` báo lỗi nếu còn file chưa đồng bộ, dùng được trong CI.
+
+**Deploy ở thư mục con** (vd. GitHub Pages dạng `https://user.github.io/ten-repo/`): app (`index.html`, `sw.js`, manifest) dùng đường dẫn tương đối nên vẫn chạy. Riêng `404.html` cố ý dùng đường dẫn tuyệt đối (`/css/...`, `/`) vì host trả trang này ở mọi độ sâu URL (`/a/b/c`), nơi đường dẫn tương đối sẽ trỏ sai. Khi deploy ở thư mục con, thêm tiền tố `/ten-repo` vào mọi đường dẫn bắt đầu bằng `/` trong `404.html` (icon, CSS, logo và hai nút) rồi chạy `npm run sync`.
 
 ## Sau khi deploy: gắn tên miền thật (SEO)
 
@@ -34,7 +40,7 @@ HTTPS là bắt buộc để service worker (dùng offline) hoạt động — c
 node tools/set-domain.mjs https://ten-ban-chon.netlify.app/
 ```
 
-Lệnh này ghi `canonical`, `og:url`, `og:image` tuyệt đối vào `index.html`, tạo `sitemap.xml` và thêm dòng `Sitemap:` vào `robots.txt`. Deploy lại sau khi chạy.
+Lệnh này ghi `canonical`, `og:url`, `og:image` tuyệt đối và `url` trong JSON-LD vào `index.html`, tạo `sitemap.xml` và thêm (hoặc thay) dòng `Sitemap:` trong `robots.txt`, giữ nguyên các dòng khác. URL được kiểm tra bằng `new URL()` (phải là `https://`, không phải localhost, không có `?query`/`#fragment`) và được escape theo từng chỗ ghi. Chạy `npm run sync` rồi deploy lại sau khi chạy.
 
 ## Tạo lại mã QR sau khi deploy
 
@@ -51,7 +57,7 @@ Lệnh ghi vào thư mục `qr/`:
 | `offline-tracker-qr-poster.svg` | Bố cục cho tạp chí (tỷ lệ A5) |
 | `qr-url.txt` | URL được mã hóa + thông số QR |
 
-Script từ chối URL không phải `https://` hoặc `localhost`. Bộ mã hóa QR (`tools/qr.mjs`) viết sẵn, không phụ thuộc thư viện.
+Script từ chối URL không hợp lệ, không phải `https://`, trỏ tới localhost/loopback hoặc có tên đăng nhập; URL (kể cả có `&` trong query) được escape trước khi ghi vào SVG. Bộ mã hóa QR (`tools/qr.mjs`) viết sẵn, không phụ thuộc thư viện.
 Để có poster PNG: mở file SVG poster trong trình duyệt/Figma/Illustrator rồi xuất PNG. Khi đưa đi in, hãy chuyển chữ thành outline (font: Open Sans) và quét thử bản in trước khi chốt.
 
 ## Cấu trúc
@@ -66,8 +72,9 @@ js/export.js            Định dạng ngày giờ, xuất ảnh PNG, PDF (tự 
 js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư
 sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng
 404.html, robots.txt, og-image.jpg     SEO
-netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…), cache
-tools/                  serve.mjs (chạy local), make-qr.mjs + qr.mjs (QR), set-domain.mjs (SEO), headers.json
+netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…), cache — SINH TỰ ĐỘNG, đừng sửa tay
+tools/                  headers.json (nguồn duy nhất của header), sync.mjs (version + sinh file header),
+                        serve.mjs (chạy local), make-qr.mjs + qr.mjs (QR), set-domain.mjs (SEO), url.mjs (kiểm tra/escape URL)
 qr/                     File QR và poster
 ```
 
@@ -84,7 +91,17 @@ qr/                     File QR và poster
 - HTTPS tự bật trên Netlify/Vercel; `Strict-Transport-Security` buộc trình duyệt luôn dùng HTTPS.
 - `Content-Security-Policy` chỉ cho chạy script của chính site (không script inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
 - Không cookie, không analytics, không gửi dữ liệu ra ngoài; ghi chú người dùng luôn được escape trước khi hiển thị.
-- Script `defer`, CSS/JS có `?v=N` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
+- Script `defer`, CSS/JS có `?v=<hash nội dung>` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
+
+### Version tài nguyên và header
+
+`npm run sync` (`tools/sync.mjs`) là bước bắt buộc sau khi sửa bất kỳ file nào của app:
+
+1. Ghi `?v=<8 ký tự đầu SHA-256 của file>` vào mọi tham chiếu `css/…`, `js/…` trong `index.html`, `404.html`, `sw.js`. Hash chỉ đổi khi nội dung file đổi, nên trình duyệt (cache `immutable` 1 năm) luôn tải đúng bản mới.
+2. Ghi `CACHE` trong `sw.js` theo hash của toàn bộ file trong `SHELL` → service worker mới được cài và cache cũ bị xóa mỗi khi app shell đổi.
+3. Sinh `_headers` (Netlify, Cloudflare Pages) và `vercel.json` từ `tools/headers.json`. `netlify.toml` chỉ còn phần build: Netlify đọc cả `_headers`, khai báo ở cả hai nơi sẽ gửi header hai lần. Muốn đổi CSP hay cache rule: sửa `tools/headers.json` rồi chạy lại `npm run sync`. `tools/serve.mjs` đọc trực tiếp file này nên chạy local cũng cùng header.
+
+Lệnh chạy lại nhiều lần cho cùng kết quả; `npm run sync:check` không ghi gì, thoát mã 1 nếu còn file lệch.
 - Ảnh: icon PNG đã nén (2–7 KB), ảnh chia sẻ `og-image.jpg` 1200×630 (~45 KB), mọi ảnh khai báo kích thước để không xô lệch bố cục.
 
 ## Chỉnh sửa nội dung và giao diện
@@ -94,11 +111,14 @@ qr/                     File QR và poster
 - **Màu:** biến `--blue`, `--deep`, `--ice`, `--soft`, `--slate` trong `css/styles.css`; màu của file xuất nằm ở hằng `C` trong `js/export.js`.
 - **Font:** đường dẫn Google Fonts trong `index.html`, biến `--font` (CSS) và `FAMILY` (js/export.js).
 - **Thời lượng thử thách:** `DAY_MS` trong `js/store.js`.
-- Sau khi sửa file, tăng số `?v=` trong `index.html` và `sw.js`, đồng thời tăng `CACHE` trong `sw.js` để người dùng cũ nhận bản mới.
+- Sau khi sửa file, chạy `npm run sync` để cập nhật `?v=` và `CACHE` (không sửa tay) để người dùng cũ nhận bản mới.
 
 ## Dữ liệu
 
 - Khóa localStorage: `offline-tracker:v1`. Gồm `challenge` (startAt/endAt dạng timestamp), `checkins` (mỗi bản ghi có `id` UUID và `ts` riêng), `reflection`.
 - Đồng hồ luôn tính từ timestamp đã lưu, nên tải lại trang, đóng trình duyệt hay khóa máy đều không làm lệch giờ.
+- Nếu dữ liệu đã lưu bị hỏng (JSON không đọc được), app **không ghi đè**: bản gốc được chép sang khóa `offline-tracker:v1:corrupt:<timestamp>`, banner báo cho người dùng và có nút tải bản gốc về. Nếu không chép được (bộ nhớ đầy), app tạm ngừng lưu cho tới khi người dùng xóa dữ liệu. "Xóa toàn bộ dữ liệu" xóa cả các bản sao lưu này.
+- Giá trị lựa chọn (`app`, `context`, `feeling`, `choice`, `hardest`) được đối chiếu với danh sách trong `js/store.js` khi đọc; giá trị lạ được thay bằng mặc định.
+- Giờ của check-in chỉ sửa được trong khoảng của hành trình (từ lúc bắt đầu tới lúc kết thúc, hoặc tới hiện tại nếu đang diễn ra). Check-in mới không được lưu nếu hành trình đã kết thúc trong lúc form đang mở.
 - Website **không** phát hiện hay xác minh việc mở TikTok/Facebook/Instagram; mọi số liệu do người dùng tự nhập.
 - Không có đồng bộ lên máy chủ. Dữ liệu chỉ tồn tại trên trình duyệt/thiết bị đã ghi; chế độ ẩn danh sẽ xóa khi đóng cửa sổ.
