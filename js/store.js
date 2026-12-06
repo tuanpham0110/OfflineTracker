@@ -75,7 +75,6 @@
     // ---- Storage ----
     const CORRUPT_PREFIX = KEY + ':corrupt:';
     let memory = null;
-    let persistent = true;
     // Set when the saved JSON could not be read: { backupKey, at }. While the backup
     // could not be written, saving is refused so the unreadable original is never overwritten.
     let corrupted = null;
@@ -124,10 +123,8 @@
         let raw;
         try {
             raw = window.localStorage.getItem(KEY);
-            persistent = true;
         } catch (e) {
             // storage blocked (private mode, sandboxed frame, disabled cookies)
-            persistent = false;
             return memory || blank();
         }
         if (!raw) return memory || blank();
@@ -160,13 +157,11 @@
 
     function save(data) {
         memory = data;
-        if (readOnly) { persistent = false; return false; }
+        if (readOnly) return false;
         try {
             window.localStorage.setItem(KEY, JSON.stringify(data));
-            persistent = true;
             return true;
         } catch (e) {
-            persistent = false;
             return false;
         }
     }
@@ -244,7 +239,6 @@
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
         label, load, save, wipe, probe, uid, blank, sanitize, endOf, endedEarly, status, stats, backup,
-        isPersistent: () => persistent,
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },
