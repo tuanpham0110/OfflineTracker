@@ -159,7 +159,7 @@
         $('#flt-feel').innerHTML = opt(OT.FEELINGS, 'Tất cả cảm xúc');
         $('#flt-choice').innerHTML = opt(OT.CHOICES, 'Tất cả lựa chọn');
         $('#checkin-fields').innerHTML =
-            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p></div>` +
+            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint ci-ts-error"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p><p class="field__error" id="ci-ts-error">${icon('alert')}<span id="ci-ts-error-text"></span></p></div>` +
             UI.choiceGroup({ name: 'app', legend: 'Câu 1. Bạn muốn mở ứng dụng nào?', options: OT.APPS }) +
             UI.choiceGroup({ name: 'context', legend: 'Câu 2. Điều gì đang xảy ra lúc đó?', options: OT.CONTEXTS }) +
             UI.choiceGroup({ name: 'feeling', legend: 'Câu 3. Bạn đang cảm thấy thế nào?', options: OT.FEELINGS }) +
@@ -469,7 +469,13 @@
         $('#ci-progress').style.width = (n / 4) * 100 + '%';
         $('#ci-submit').textContent = editingId ? 'LƯU THAY ĐỔI' : n === 4 ? 'LƯU CHECK-IN' : `LƯU CHECK-IN (${n}/4)`;
     }
-    let saving = false;
+    // A check-in's time may only be moved inside the journey: from its start (to the minute,
+    // as datetime-local has no seconds) until it ended, or until now if it is still running.
+    function tsBounds() {
+        const c = state.challenge;
+        return { lo: Math.floor(c.startAt / 60000) * 60000, hi: Math.min(OT.endOf(c), now()) };
+    }
+    let saving = false, editingOrigInput = '';
     function openCheckin(id) {
         if (saving) return; // the sheet is still closing after a save
         const st = status();
@@ -478,20 +484,24 @@
             else UI.toast(st === 'scheduled' ? 'Hành trình chưa bắt đầu.' : 'Hành trình đã kết thúc.', { type: 'info' });
             return;
         }
+        const e = id ? state.checkins.find((x) => x.id === id) : null;
+        if (id && (!e || !state.challenge)) { UI.toast('Bản ghi này không còn trong nhật ký.', { type: 'info' }); renderAll(); return; }
         const f = $('#checkin-form');
         f.reset();
         $$('.field', f).forEach((fs) => UI.markField(fs, false));
         UI.errorSummary($('#ci-errors'), []);
-        editingId = id || null;
-        const e = id ? state.checkins.find((x) => x.id === id) : null;
+        editingId = e ? id : null;
         $('#ci-title').textContent = e ? 'Chỉnh sửa check-in' : 'Ghi nhận một lần thôi thúc';
         $('#ci-sub').textContent = e ? `Ghi lúc ${fmt.dateTime(e.ts)}` : `Thời điểm: ${fmt.dateTime(now())} (tự động lưu)`;
         $('#ci-ts-wrap').hidden = !e;
         if (e) {
-            GROUPS.forEach((k) => { const r = $(`input[name="${k}"][value="${e[k]}"]`, f); if (r) r.checked = true; });
+            // compare values directly: no stored string is ever placed inside a CSS selector
+            GROUPS.forEach((k) => { const r = $$(`input[name="${k}"]`, f).find((i) => i.value === e[k]); if (r) r.checked = true; });
             $('#ci-note').value = e.note || '';
-            $('#ci-ts').value = fmt.localInput(e.ts);
-            $('#ci-ts').max = fmt.localInput(now());
+            const { lo, hi } = tsBounds();
+            $('#ci-ts').value = editingOrigInput = fmt.localInput(e.ts);
+            $('#ci-ts').min = fmt.localInput(lo);
+            $('#ci-ts').max = fmt.localInput(hi);
         }
         $('#ci-count').textContent = `${$('#ci-note').value.length}/500`;
         updateCiProgress();
@@ -512,8 +522,24 @@
             UI.markField($(`#g-${k}`), !r);
             if (r) vals[k] = r.value; else errors.push({ id: `g-${k}`, label: names[k] });
         });
-        UI.errorSummary($('#ci-errors'), errors, errors.length ? `Còn ${errors.length} câu chưa chọn` : '');
-        return { ok: !errors.length, vals, errors };
+        // edited time: checked only when the user changed it, so older entries can still be edited
+        let ts = null, tsErr = '';
+        const raw = $('#ci-ts').value;
+        if (editingId && raw !== editingOrigInput) {
+            const t = new Date(raw).getTime();
+            if (!state.challenge) tsErr = 'Không còn hành trình để đối chiếu thời điểm.';
+            else if (!Number.isFinite(t)) tsErr = 'Nhập thời điểm ghi nhận hợp lệ.';
+            else {
+                const { lo, hi } = tsBounds();
+                if (t < lo || t > hi) tsErr = `Chọn thời điểm trong hành trình: từ ${fmt.dateTime(lo)} đến ${fmt.dateTime(hi)}.`;
+                else ts = t;
+            }
+        }
+        $('#ci-ts-error-text').textContent = tsErr;
+        UI.markField($('#ci-ts-wrap'), !!tsErr);
+        if (tsErr) errors.unshift({ id: 'ci-ts-wrap', label: tsErr });
+        UI.errorSummary($('#ci-errors'), errors, errors.length ? `Còn ${errors.length} mục cần sửa` : '');
+        return { ok: !errors.length, vals, ts, errors };
     }
     $('#checkin-form').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -550,8 +576,7 @@
                     return;
                 }
                 Object.assign(it, v.vals, { note, updatedAt: now() });
-                const ts = new Date($('#ci-ts').value).getTime();
-                if (Number.isFinite(ts) && ts <= now() + 60000) it.ts = ts;
+                if (v.ts != null) it.ts = v.ts;
             } else {
                 state.checkins.push({ id: OT.uid(), ts: now(), ...v.vals, note, createdAt: now(), updatedAt: null });
             }
