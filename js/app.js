@@ -98,7 +98,7 @@
     }
     function doScroll(id) {
         const el = document.getElementById(id); if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: UI.scrollBehavior(), block: 'start' });
         const h = $('h1, h2, legend', el);
         if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     }
@@ -456,7 +456,7 @@
         ['f-platforms', 'f-start', 'f-hardest'].forEach((id) => UI.markField($('#' + id), errors.some((e) => e.id === id)));
         $('#start-at').toggleAttribute('aria-invalid', errors.some((e) => e.id === 'f-start'));
         UI.errorSummary($('#setup-errors'), errors, errors.length ? `Còn ${errors.length} mục cần hoàn thành trước khi bắt đầu` : '');
-        if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#setup-errors').focus({ preventScroll: true }); }
+        if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: UI.scrollBehavior() }); $('#setup-errors').focus({ preventScroll: true }); }
         return { ok: !errors.length, platforms, mode, hardest, startAt };
     }
     $('#setup-form').addEventListener('submit', (e) => {

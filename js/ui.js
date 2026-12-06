@@ -81,6 +81,10 @@
             <p class="field__error" id="ge-${name}">${icon('alert')}<span>Hãy chọn một đáp án.</span></p>
         </fieldset>`;
 
+    // Scripted scrolls ignore the CSS scroll-behavior rule, so they check the setting themselves.
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const scrollBehavior = () => (motionQuery && motionQuery.matches ? 'auto' : 'smooth');
+
     // errors: [{ id: fieldId, label: 'message' }]
     function errorSummary(box, errors, title) {
         if (!errors.length) { box.hidden = true; box.innerHTML = ''; return; }
@@ -89,7 +93,7 @@
         $$('[data-jump]', box).forEach((b) => b.addEventListener('click', () => {
             const f = document.getElementById(b.dataset.jump);
             if (!f) return;
-            f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            f.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
             const inp = $('input, select, textarea', f) || f;
             inp.focus({ preventScroll: true });
         }));
@@ -173,5 +177,5 @@
         });
     }
 
-    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, choiceGroup, errorSummary, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
+    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, choiceGroup, errorSummary, scrollBehavior, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
 })();
