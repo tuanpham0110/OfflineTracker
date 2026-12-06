@@ -628,14 +628,18 @@
         UI.setLoading(btn, true, kind === 'png' ? 'Đang tạo ảnh...' : kind === 'pdf' ? 'Đang tạo PDF...' : 'Đang chuẩn bị...');
         const stamp = fmt.dayKey(state.challenge.startAt);
         try {
-            if (kind === 'json') report(await OT.exporter.deliver(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state)), 'dữ liệu JSON');
-            else if (kind === 'pdf') report(await OT.exporter.deliver(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state)), 'nhật ký PDF');
+            if (kind === 'json') await saveFile(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state), 'dữ liệu JSON');
+            else if (kind === 'pdf') await saveFile(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state), 'nhật ký PDF');
             else if (kind === 'png') {
                 const blob = await OT.exporter.summaryPNG(state);
+                releasePreview();
                 const img = $('#pv-img');
-                if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
                 img.src = img.dataset.url = URL.createObjectURL(blob);
-                $('#pv-save').onclick = async (ev) => { UI.setLoading(ev.currentTarget, true, 'Đang lưu...'); const b = ev.currentTarget; report(await OT.exporter.deliver(`offline-tracker-tong-ket-${stamp}.png`, blob), 'ảnh tổng kết'); UI.setLoading(b, false); };
+                $('#pv-save').onclick = async (ev) => {
+                    const b = ev.currentTarget;
+                    UI.setLoading(b, true, 'Đang lưu...');
+                    try { await saveFile(`offline-tracker-tong-ket-${stamp}.png`, blob, 'ảnh tổng kết'); } finally { UI.setLoading(b, false); }
+                };
                 UI.openDialog($('#dlg-preview'));
             }
         } catch (err) {
@@ -643,11 +647,25 @@
             UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
         } finally { busy = false; UI.setLoading(btn, false); }
     }
-    function report(res, what) {
-        if (res === 'saved') UI.toast(`Đã tải ${what}.`);
-        else if (res === 'declined') UI.toast('Đã hủy tải xuống.', { type: 'info' });
+    // Hands a file to the browser and tells the user what actually happened.
+    async function saveFile(filename, blob, what) {
+        const res = await OT.exporter.deliver(filename, blob);
+        if (res === 'started') UI.toast(`Đang tải xuống ${what}.`);
+        else if (res === 'shared') UI.toast(`Đã lưu hoặc chia sẻ ${what}.`);
+        else if (res === 'declined') UI.toast(`Bạn đã hủy, ${what} chưa được lưu.`, { type: 'info' });
+        // iOS only opens the share sheet straight after a tap: offer a button for a fresh tap
+        else if (res === 'needs-gesture') UI.toast(`${what[0].toUpperCase() + what.slice(1)} đã sẵn sàng.`, { type: 'info', action: { label: 'Lưu file', run: () => saveFile(filename, blob, what) } });
         else UI.toast('Trình duyệt chặn tải xuống. Hãy thử trình duyệt khác.', { type: 'error' });
     }
+    // The preview image holds an object URL (and the save button a reference to the PNG):
+    // release both when the preview closes, not only when the next image is made.
+    function releasePreview() {
+        const img = $('#pv-img');
+        if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+        img.removeAttribute('src');
+        $('#pv-save').onclick = null;
+    }
+    $('#dlg-preview').addEventListener('close', releasePreview);
 
     // ---------- global click handling ----------
     document.addEventListener('click', async (e) => {
@@ -682,7 +700,7 @@
         } else if (a === 'download-backup') {
             const raw = OT.backup();
             if (!raw) { UI.toast('Không tìm thấy bản gốc để tải.', { type: 'error' }); return; }
-            report(await OT.exporter.deliver(`offline-tracker-ban-goc-${fmt.dayKey(now())}.txt`, new Blob([raw], { type: 'text/plain' })), 'bản gốc');
+            await saveFile(`offline-tracker-ban-goc-${fmt.dayKey(now())}.txt`, new Blob([raw], { type: 'text/plain' }), 'bản gốc');
         } else if (a === 'dismiss-banner') {
             OT.dismissCorruption(); updateBanner();
         } else if (a === 'export-pdf') doExport('pdf', t);

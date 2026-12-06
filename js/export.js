@@ -433,14 +433,35 @@
     }
 
     // ---------- delivering a file ----------
+    // iOS / iPadOS (also iPadOS reporting itself as a Mac): <a download> of a blob is unreliable,
+    // above all in the installed (standalone) app, so files go through the share sheet there
+    // ("Lưu vào Tệp", AirDrop…). Elsewhere a normal download is used: on desktop a share dialog
+    // would be the wrong answer to "Tải xuống".
+    const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // Returns 'shared' | 'declined' | 'needs-gesture' | 'started' | 'failed'.
     async function deliver(filename, blob) {
+        if (isIOS() && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+            let file = null;
+            try { file = new File([blob], filename, { type: blob.type }); } catch (e) { /* very old WebKit */ }
+            if (file && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file] }); return 'shared'; }
+                catch (e) {
+                    if (e && e.name === 'AbortError') return 'declined';
+                    // share() needs a recent tap; building a PDF can take longer than that
+                    if (e && e.name === 'NotAllowedError') return 'needs-gesture';
+                    // any other error: fall back to a normal download below
+                }
+            }
+        }
         try {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url; a.download = filename; a.rel = 'noopener';
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 10000);
-            return 'saved';
+            // the browser gives no signal whether the download really happened
+            return 'started';
         } catch (e) { return 'failed'; }
     }
 
