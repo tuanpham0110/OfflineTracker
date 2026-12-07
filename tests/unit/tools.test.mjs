@@ -302,6 +302,8 @@ describe('tools/make-qr.mjs', () => {
         assert.ok(svg.includes(`viewBox="0 0 ${n} ${n}"`));
         assert.ok(svg.includes(`<desc>${url}</desc>`));
         assert.match(readFileSync(join(out, 'qr-url.txt'), 'utf8'), new RegExp(url.replace(/[./]/g, '\\$&')));
+        const poster = readFileSync(join(out, 'offline-tracker-qr-poster.svg'), 'utf8');
+        assert.ok(!/@import|googleapis|url\(\s*['"]?https?:/.test(poster), 'the poster loads nothing from a CDN');
     });
     test('escapes the URL inside the SVG files', () => {
         const out = mkdtempSync(join(tmpdir(), 'ot-qr-')); temps.push(out);

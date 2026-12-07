@@ -75,7 +75,6 @@ const poster = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" 
     <title>OFFLINE TRACKER – SCAN TO START YOUR 24H JOURNEY</title>
     <desc>QR encodes: ${escXml(url)}</desc>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@500;700;800&amp;display=swap');
         text { font-family: 'Open Sans', 'Segoe UI', Arial, sans-serif; }
     </style>
     <rect width="${W}" height="${H}" fill="${WHITE}"/>
