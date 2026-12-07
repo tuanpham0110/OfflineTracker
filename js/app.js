@@ -734,10 +734,17 @@
         const a = t.dataset.action;
         if (a === 'open-checkin') openCheckin();
         else if (a === 'start-now') {
-            const c = state.challenge; if (!c) return;
+            // the button may be stale: the journey may have started, ended or been replaced in another tab
+            const c = state.challenge;
+            if (!c || status() !== 'scheduled') { renderAll(); return; }
             c.startAt = now(); c.endAt = c.startAt + OT.DAY_MS; persist(); renderAll(); UI.toast('Hành trình 24 giờ đã bắt đầu.');
         } else if (a === 'end-early') {
+            if (status() !== 'active') { renderAll(); return; }
+            const cid = state.challenge.id;
             if (!await UI.confirm('Kết thúc hành trình sớm?', 'Không sao cả, mọi trải nghiệm đều đáng được nhìn lại. Nhật ký và thời gian bạn đã đi qua vẫn được giữ để tổng kết.', 'Kết thúc và tổng kết')) return;
+            // while the dialog was open the 24 hours may have run out, or another tab may have
+            // removed or replaced the journey: then there is nothing to end early
+            if (status() !== 'active' || state.challenge.id !== cid) { renderAll(); return; }
             state.challenge.endedAt = now(); state.challenge.summarySeen = true; persist(); go('summary');
         } else if (a === 'new-journey') {
             if (!await UI.confirm('Bắt đầu hành trình mới?', 'Hành trình hiện tại, các check-in và phần tự phản tư trên thiết bị này sẽ bị xóa. Nếu muốn giữ lại, hãy tải nhật ký PDF trước.', 'Xóa và bắt đầu lại')) return;

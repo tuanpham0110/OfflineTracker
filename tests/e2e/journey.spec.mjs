@@ -1,7 +1,7 @@
 // The critical user flows, end to end in a real browser.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openWith, stored, fillCheckin, activeState, doneState, checkin, confirmYes, H } from './helpers.mjs';
+import { openWith, stored, fillCheckin, activeState, doneState, checkin, confirmYes, settle, H } from './helpers.mjs';
 import { inspectPDF, inspectPNG } from '../helpers/files.mjs';
 
 const toast = (page) => page.locator('#toast-text');
@@ -242,5 +242,69 @@ test.describe('offline', () => {
         expect(await page.evaluate(() => getComputedStyle(document.querySelector('.tabbar')).position)).toBe('fixed');
         expect(await page.evaluate(() => document.fonts.check('700 16px "Open Sans"', 'Ấ'))).toBe(true);
         await context.setOffline(false);
+    });
+});
+
+test.describe('actions that went stale while a dialog was open', () => {
+    const endEarly = async (page) => {
+        await page.locator('#end-early').click();
+        await page.waitForSelector('#dlg-confirm[open]', { state: 'attached' });
+        await settle(page);
+    };
+
+    test('end early: another tab deletes everything before "yes" → no crash, nothing written', async ({ page, context }) => {
+        const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+        await openWith(page, '#journey', activeState());
+        await endEarly(page);
+        const other = await context.newPage();
+        await other.goto('./#log');
+        await other.locator('[data-action="wipe"]').click();
+        await confirmYes(other);
+        await page.locator('#cf-yes').click();
+        await page.waitForTimeout(500);
+        expect(errors).toEqual([]);
+        expect(await stored(page)).toBeNull();
+        await expect(page).not.toHaveURL(/#summary$/);
+    });
+
+    test('end early: another tab starts a new journey before "yes" → the new one is not ended', async ({ page, context }) => {
+        await openWith(page, '#journey', activeState());
+        await endEarly(page);
+        const other = await context.newPage();
+        await other.goto('./#log');
+        await other.locator('[data-action="wipe"]').click();
+        await confirmYes(other);
+        await expect(other).toHaveURL(/#welcome$/);
+        await other.locator('#setup-form input[name="hardest"]').first().check({ force: true });
+        await other.locator('#setup-form button[type="submit"]').click();
+        await expect(other).toHaveURL(/#journey$/);
+        await page.locator('#cf-yes').click();
+        await page.waitForTimeout(500);
+        const s = await stored(page);
+        expect(s.challenge.id).not.toBe('c1');
+        expect(s.challenge.endedAt).toBeNull();
+    });
+
+    test('end early: the 24 hours run out before "yes" → recorded as completed, not ended early', async ({ page }) => {
+        const t0 = Date.now();
+        await page.clock.install({ time: t0 });
+        await openWith(page, '#journey', activeState({ startAt: t0 - 24 * H + 3000 }));
+        await endEarly(page);
+        await page.clock.fastForward(5000);
+        await page.locator('#cf-yes').click();
+        await page.clock.fastForward(2000);
+        await expect(page).toHaveURL(/#summary$/);
+        const s = await stored(page);
+        expect(s.challenge.endedAt).toBeNull();
+        expect(s.challenge.summarySeen).toBe(true);
+    });
+
+    test('"Bắt đầu ngay" on a journey that is no longer scheduled changes nothing', async ({ page }) => {
+        const data = activeState();
+        await openWith(page, '#journey', data);
+        await page.evaluate(() => document.querySelector('[data-action="start-now"]').click()); // stale, hidden button
+        await page.waitForTimeout(300);
+        const s = await stored(page);
+        expect(s.challenge.startAt).toBe(data.challenge.startAt);
     });
 });
