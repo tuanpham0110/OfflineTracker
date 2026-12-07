@@ -217,7 +217,8 @@
     function entry(e, opts = {}) {
         return `<li class="entry">
             <div class="entry__time">${fmt.time(e.ts)}${opts.showDay ? `<small>${fmt.date(e.ts).slice(0, 5)}</small>` : ''}</div>
-            <button class="entry__body" type="button" data-view="${esc(e.id)}" aria-label="Xem chi tiết check-in lúc ${fmt.time(e.ts)}">
+            <button class="entry__body" type="button" data-view="${esc(e.id)}">
+                <span class="sr-only">Check-in lúc ${fmt.time(e.ts)}: </span>
                 <span class="entry__choice">${esc(OT.label(OT.CHOICES, e.choice))}</span>
                 <span class="tags"><span class="tag tag--solid">${esc(OT.label(OT.APPS, e.app))}</span><span class="tag">${esc(OT.label(OT.CONTEXTS, e.context))}</span><span class="tag">${esc(OT.label(OT.FEELINGS, e.feeling))}</span></span>
                 ${e.note ? `<span class="entry__note">${esc(e.note)}</span>` : ''}
@@ -256,6 +257,7 @@
             $('#timer-chip-time').textContent = fmt.clock(st === 'active' ? c.endAt - t : c.startAt - t);
             $('#drawer-journey-sub').textContent = st === 'active' ? `Còn ${fmt.clock(c.endAt - t)}` : `Bắt đầu lúc ${fmt.time(c.startAt)}`;
         } else { chip.classList.remove('is-on'); $('#drawer-journey-sub').textContent = st === 'done' ? 'Đã hoàn thành' : 'Đồng hồ và check-in nhanh'; }
+        $('.site-header').classList.toggle('has-timer', chip.classList.contains('is-on'));
         if (st === 'none') return;
 
         const total = c.endAt - c.startAt;

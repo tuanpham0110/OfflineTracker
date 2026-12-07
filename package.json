@@ -9,7 +9,16 @@
         "sync": "node tools/sync.mjs",
         "sync:check": "node tools/sync.mjs --check",
         "qr": "node tools/make-qr.mjs",
-        "domain": "node tools/set-domain.mjs"
+        "domain": "node tools/set-domain.mjs",
+        "test": "node --test",
+        "test:e2e": "playwright test",
+        "test:all": "npm run sync:check && npm test && npm run test:e2e"
     },
-    "engines": { "node": ">=18" }
+    "engines": {
+        "node": ">=18"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@playwright/test": "^1.65.2"
+    }
 }

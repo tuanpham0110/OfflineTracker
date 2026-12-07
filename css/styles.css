@@ -133,7 +133,15 @@ img, svg { display: block; max-width: 100%; }
 .menu-btn { margin-left: auto; }
 .timer-chip.is-on + .desk-nav + .menu-btn, .timer-chip.is-on ~ .menu-btn { margin-left: 0; }
 .desk-nav { display: none; }
+.brand__name { display: block; }
 @media (max-width: 380px) { .brand__tag { display: none; } }
+/* Narrow screens while the timer chip is shown: brand + chip + menu do not fit on one row
+   (at 360px the chip covered "OFFLINE TRACKER"), so the name goes on two lines and the
+   tagline is hidden. .has-timer is set by app.js together with .timer-chip.is-on. */
+@media (max-width: 479px) {
+    .site-header.has-timer .brand__tag { display: none; }
+    .site-header.has-timer .brand__name { white-space: normal; width: min-content; font-size: 14px; line-height: 1.15; }
+}
 @media (min-width: 960px) {
     .desk-nav { display: flex; gap: 4px; margin-left: auto; }
     .timer-chip.is-on { margin-left: var(--s2); }
@@ -141,7 +149,7 @@ img, svg { display: block; max-width: 100%; }
     .desk-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); color: var(--slate); font-weight: 600; font-size: var(--fs-sm); text-decoration: none; transition: background .2s, color .2s; }
     .desk-nav a:hover { color: var(--blue); background: var(--ice); }
     .desk-nav a[aria-current="page"] { background: var(--ice); color: var(--blue); }
-    .desk-nav .n { font-variant-numeric: tabular-nums; color: var(--soft); font-weight: 800; }
+    .desk-nav .n { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 800; } /* --soft was 1.4:1 on white */
     .desk-nav a[aria-current="page"] .n { color: var(--blue); }
 }
 
