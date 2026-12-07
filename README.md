@@ -77,6 +77,7 @@ netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…),
 tools/                  headers.json (nguồn duy nhất của header), sync.mjs (version + sinh file header),
                         serve.mjs (chạy local), make-qr.mjs + qr.mjs (QR), set-domain.mjs (SEO), url.mjs (kiểm tra/escape URL)
 qr/                     File QR và poster
+tests/                  Kiểm thử: unit/ (node:test), e2e/ (Playwright + axe), helpers/
 ```
 
 ## Chuẩn giao diện
@@ -106,6 +107,21 @@ qr/                     File QR và poster
 3. Sinh `_headers` (Netlify, Cloudflare Pages) và `vercel.json` từ `tools/headers.json`. `netlify.toml` chỉ còn phần build: Netlify đọc cả `_headers`, khai báo ở cả hai nơi sẽ gửi header hai lần. Muốn đổi CSP hay cache rule: sửa `tools/headers.json` rồi chạy lại `npm run sync`. `tools/serve.mjs` đọc trực tiếp file này nên chạy local cũng cùng header.
 
 Lệnh chạy lại nhiều lần cho cùng kết quả; `npm run sync:check` không ghi gì, thoát mã 1 nếu còn file lệch.
+
+## Kiểm thử
+
+Web app không có dependency nào; chỉ phần kiểm thử dùng 2 devDependency (`@playwright/test`, `@axe-core/playwright`).
+
+```bash
+npm install          # chỉ cần cho test trình duyệt
+npm test             # unit test (node:test, không cần cài gì): store, định dạng, PDF, ngắt dòng, tools/
+npm run test:e2e     # trình duyệt: 360×800, 390×844, 1366×768 — luồng chính, bố cục, quét axe WCAG 2.1 AA
+npm run test:all     # sync:check + cả hai
+```
+
+- `npm test` chạy các file `tests/unit/*.test.mjs`: nạp `js/store.js` và `js/export.js` vào một `window` giả (không cần DOM), chạy các script trong `tools/` trên bản sao tạm của site (không đụng file thật).
+- `npm run test:e2e` tự bật `tools/serve.mjs` ở cổng 5180 và dùng Google Chrome đã cài trên máy. Muốn dùng Chromium của Playwright: `npx playwright install chromium` rồi đặt `PW_CHANNEL=chromium`. Kết quả chi tiết (ảnh chụp header, số đo, file axe) ở `playwright-report/` (`npx playwright show-report`).
+- E2E dùng đồng hồ giả của Playwright (`page.clock`) để "tua" tới lúc bắt đầu/kết thúc hành trình, nên không phải chờ thật.
 
 ## Chỉnh sửa nội dung và giao diện
 
