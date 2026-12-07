@@ -149,7 +149,7 @@ img, svg { display: block; max-width: 100%; }
     .desk-nav a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: var(--r-pill); color: var(--slate); font-weight: 600; font-size: var(--fs-sm); text-decoration: none; transition: background .2s, color .2s; }
     .desk-nav a:hover { color: var(--blue); background: var(--ice); }
     .desk-nav a[aria-current="page"] { background: var(--ice); color: var(--blue); }
-    .desk-nav .n { font-variant-numeric: tabular-nums; color: var(--soft); font-weight: 800; }
+    .desk-nav .n { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 800; } /* --soft was 1.4:1 on white */
     .desk-nav a[aria-current="page"] .n { color: var(--blue); }
 }
 
