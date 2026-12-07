@@ -99,6 +99,19 @@ describe('wrap / ellipsize / clampLines', () => {
         assert.ok(out[1].endsWith('…'), out[1]);
         assert.ok(fits(out, 100));
     });
+    test('clampLines with a tail: "…" plus the tail, still within the width; no tail when it fits', () => {
+        const q = '“một hai ba bốn năm sáu bảy tám chín mười”';
+        const out = clampLines(ctx, q, 100, 2, '”');
+        assert.equal(out.length, 2);
+        assert.ok(out[1].endsWith('…”'), out[1]);
+        assert.ok(fits(out, 100), JSON.stringify(out));
+        assert.deepEqual(clampLines(ctx, '“ngắn”', 100, 2, '”'), ['“ngắn”']);
+        // a single word longer than the line is still cut, not dropped
+        const one = clampLines(ctx, '“' + 'a'.repeat(40) + '”', 100, 1, '”');
+        assert.equal(one.length, 1);
+        assert.match(one[0], /^“a+…”$/);
+        assert.ok(fits(one, 100));
+    });
 });
 
 describe('buildPDF', () => {
