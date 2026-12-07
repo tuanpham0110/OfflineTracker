@@ -76,12 +76,13 @@
         while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
         return s.trimEnd() + '…';
     }
-    // Wraps text into at most maxLines lines; when it does not fit, the last line ends with "…".
-    function clampLines(ctx, text, maxW, maxLines) {
+    // Wraps text into at most maxLines lines; when it does not fit, the last line ends with "…"
+    // followed by `tail` (e.g. a closing quote mark), still within maxW.
+    function clampLines(ctx, text, maxW, maxLines, tail = '') {
         const lines = wrap(ctx, text, maxW);
         if (lines.length <= maxLines) return lines;
         const out = lines.slice(0, maxLines);
-        out[maxLines - 1] = ellipsize(ctx, out[maxLines - 1] + ' ' + lines[maxLines], maxW);
+        out[maxLines - 1] = ellipsize(ctx, out[maxLines - 1] + ' ' + lines[maxLines], maxW - (tail ? ctx.measureText(tail).width : 0)) + tail;
         return out;
     }
 
@@ -178,8 +179,7 @@
         const quote = (state.reflection.q4 || state.reflection.q3 || '').trim();
         if (quote && y < H - 200) {
             font(x, 26, 600); x.fillStyle = C.blue;
-            const ql = wrap(x, '“' + quote + '”', W - 2 * M).slice(0, Math.max(1, Math.floor((H - 130 - y) / 38)));
-            if (ql.length && wrap(x, '“' + quote + '”', W - 2 * M).length > ql.length) ql[ql.length - 1] = ql[ql.length - 1].replace(/\s*\S*$/, '') + '…”';
+            const ql = clampLines(x, '“' + quote + '”', W - 2 * M, Math.max(1, Math.floor((H - 130 - y) / 38)), '”');
             for (const ln of ql) { x.fillText(ln, M, y); y += 38; }
         }
 
