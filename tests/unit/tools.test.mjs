@@ -206,12 +206,22 @@ describe('tools/sync.mjs', () => {
 });
 
 describe('tools/set-domain.mjs', () => {
-    test('writes canonical, og tags, JSON-LD, sitemap and robots; a second run does not duplicate', () => {
-        const dir = siteCopy();
+    /** Site copy whose index.html has the given line endings (Windows checkouts have CRLF). */
+    const copyWithEOL = (eol) => {
+        const dir = siteCopy(), p = join(dir, 'index.html');
+        writeFileSync(p, readFileSync(p, 'utf8').replace(/\r?\n/g, eol));
+        return dir;
+    };
+
+    for (const [name, eol] of [['LF', '\n'], ['CRLF', '\r\n']]) test(`${name}: writes canonical, og tags, JSON-LD, sitemap and robots; a second run does not duplicate`, () => {
+        const dir = copyWithEOL(eol);
         const r1 = run(dir, 'set-domain.mjs', ['https://example.com/tracker']);
         assert.equal(r1.status, 0, r1.stderr);
-        run(dir, 'set-domain.mjs', ['https://example.org/']);
+        const r2 = run(dir, 'set-domain.mjs', ['https://example.org/']);
+        assert.equal(r2.status, 0, r2.stderr);
         const html = readFileSync(join(dir, 'index.html'), 'utf8');
+        if (eol === '\r\n') assert.ok(!/[^\r]\n/.test(html), 'CRLF file keeps CRLF everywhere');
+        else assert.ok(!html.includes('\r'), 'LF file gets no CR');
         assert.equal((html.match(/rel="canonical"/g) || []).length, 1);
         assert.match(html, /<link rel="canonical" href="https:\/\/example\.org\/">/);
         assert.match(html, /<meta property="og:url" content="https:\/\/example\.org\/">/);
@@ -221,6 +231,15 @@ describe('tools/set-domain.mjs', () => {
         const robots = readFileSync(join(dir, 'robots.txt'), 'utf8');
         assert.equal((robots.match(/Sitemap:/g) || []).length, 1);
         assert.match(robots, /Sitemap: https:\/\/example\.org\/sitemap\.xml\n$/);
+    });
+    test('without the JSON-LD block it fails loudly and writes nothing', () => {
+        const dir = siteCopy(), p = join(dir, 'index.html');
+        const html = readFileSync(p, 'utf8').replace('"@type": "WebApplication"', '"@type": "WebSite"');
+        writeFileSync(p, html);
+        const r = run(dir, 'set-domain.mjs', ['https://example.com/']);
+        assert.equal(r.status, 1);
+        assert.match(r.stderr, /JSON-LD/);
+        assert.equal(readFileSync(p, 'utf8'), html);
     });
     test('special characters in the URL are escaped, not interpreted', () => {
         const dir = siteCopy();

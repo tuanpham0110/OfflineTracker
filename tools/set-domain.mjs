@@ -19,14 +19,21 @@ const attr = escHtml(base);
 
 const indexPath = join(root, 'index.html');
 let html = readFileSync(indexPath, 'utf8');
+// keep the file's own line endings (a Windows checkout has CRLF: git core.autocrlf)
+const EOL = html.includes('\r\n') ? '\r\n' : '\n';
 // replacement callbacks (not strings), so "$&" or "$1" in a URL is never treated as a pattern
-const block = `<!--canonical--><link rel="canonical" href="${attr}">\n<meta property="og:url" content="${attr}"><!--/canonical-->`;
+const block = `<!--canonical--><link rel="canonical" href="${attr}">${EOL}<meta property="og:url" content="${attr}"><!--/canonical-->`;
 // first run: replace the bare marker; later runs: replace the whole block written before
 html = html.includes('<!--/canonical-->')
     ? html.replace(/<!--canonical-->[\s\S]*?<!--\/canonical-->/, () => block)
     : html.replace('<!--canonical-->', () => block);
 html = html.replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${escHtml(base + 'og-image.jpg')}">`);
-html = html.replace(/"@type": "WebApplication",\n(\s*)("url": "(?:[^"\\]|\\.)*",\n\s*)?/, (m, sp) => `"@type": "WebApplication",\n${sp}"url": ${jsonInScript(base)},\n${sp}`);
+const ld = /"@type": "WebApplication",\r?\n([ \t]*)("url": "(?:[^"\\]|\\.)*",\r?\n[ \t]*)?/;
+if (!ld.test(html)) {
+    console.error('Không tìm thấy khối JSON-LD "@type": "WebApplication" trong index.html; chưa ghi gì.');
+    process.exit(1);
+}
+html = html.replace(ld, (m, sp) => `"@type": "WebApplication",${EOL}${sp}"url": ${jsonInScript(base)},${EOL}${sp}`);
 writeFileSync(indexPath, html);
 
 const today = new Date().toISOString().slice(0, 10);
