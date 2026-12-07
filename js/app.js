@@ -256,6 +256,7 @@
             $('#timer-chip-time').textContent = fmt.clock(st === 'active' ? c.endAt - t : c.startAt - t);
             $('#drawer-journey-sub').textContent = st === 'active' ? `Còn ${fmt.clock(c.endAt - t)}` : `Bắt đầu lúc ${fmt.time(c.startAt)}`;
         } else { chip.classList.remove('is-on'); $('#drawer-journey-sub').textContent = st === 'done' ? 'Đã hoàn thành' : 'Đồng hồ và check-in nhanh'; }
+        $('.site-header').classList.toggle('has-timer', chip.classList.contains('is-on'));
         if (st === 'none') return;
 
         const total = c.endAt - c.startAt;
