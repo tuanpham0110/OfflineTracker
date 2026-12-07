@@ -68,6 +68,23 @@
         return out;
     }
 
+    // Shortens text to fit maxW, ending with "…" when something was cut.
+    function ellipsize(ctx, text, maxW) {
+        text = String(text);
+        if (ctx.measureText(text).width <= maxW) return text;
+        let s = text;
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+        return s.trimEnd() + '…';
+    }
+    // Wraps text into at most maxLines lines; when it does not fit, the last line ends with "…".
+    function clampLines(ctx, text, maxW, maxLines) {
+        const lines = wrap(ctx, text, maxW);
+        if (lines.length <= maxLines) return lines;
+        const out = lines.slice(0, maxLines);
+        out[maxLines - 1] = ellipsize(ctx, out[maxLines - 1] + ' ' + lines[maxLines], maxW);
+        return out;
+    }
+
     // ---------- shared summary numbers ----------
     function summaryData(state) {
         const c = state.challenge;
@@ -116,7 +133,7 @@
 
         let y = M + 400;
         font(x, 34, 600); x.fillStyle = C.deep;
-        for (const ln of wrap(x, 'Bạn vừa dành ' + (d.c.endedAt && d.dur < OT.DAY_MS - 60000 ? fmt.duration(d.dur) : '24 giờ') + ' để quan sát cách mình sử dụng mạng xã hội.', W - 2 * M)) { x.fillText(ln, M, y); y += 46; }
+        for (const ln of wrap(x, 'Bạn vừa dành ' + (OT.endedEarly(d.c) ? fmt.duration(d.dur) : '24 giờ') + ' để quan sát cách mình sử dụng mạng xã hội.', W - 2 * M)) { x.fillText(ln, M, y); y += 46; }
         y += 6;
         font(x, 24, 500); x.fillStyle = C.slate;
         x.fillText(`${fmt.dateTime(d.start)}  →  ${fmt.dateTime(d.end)}`, M, y);
@@ -138,8 +155,7 @@
             roundRect(x, gx, gy, gw, gh, 18); x.fill();
             const isText = i === 3;
             font(x, isText ? 44 : 96, 800); x.fillStyle = i === 0 ? C.white : C.deep;
-            let v = cell[0];
-            while (x.measureText(v).width > gw - 56 && v.length > 4) v = v.slice(0, -2) + '…';
+            const v = ellipsize(x, cell[0], gw - 56);
             x.fillText(v, gx + 28, gy + (isText ? 96 : 112));
             font(x, 24, 500); x.fillStyle = i === 0 ? C.white : C.slate;
             x.fillText(cell[1], gx + 28, gy + 155);
@@ -154,7 +170,7 @@
         for (const [k, v] of lines) {
             font(x, 22, 500); x.fillStyle = C.slate; x.fillText(k, M, y);
             font(x, 26, 700); x.fillStyle = C.deep;
-            let vv = v; while (x.measureText(vv).width > W - 2 * M - 400 && vv.length > 4) vv = vv.slice(0, -2) + '…';
+            const vv = ellipsize(x, v, W - 2 * M - 400);
             x.textAlign = 'right'; x.fillText(vv, W - M, y); x.textAlign = 'left';
             y += 18; x.fillStyle = C.soft; x.fillRect(M, y, W - 2 * M, 2); y += 40;
         }
@@ -188,21 +204,44 @@
     // A4 at 150 dpi
     const PW = 1240, PH = 1754, PM = 110;
 
+    // Lays out the journal on ONE canvas: when a page is full it is encoded to JPEG right away
+    // (synchronous toDataURL) and the canvas is cleared for the next page, so memory stays at a
+    // single page (~8.7 MB) however long the journal is (iOS Safari limits total canvas memory).
+    // A dry pass ({ dry: true }) runs the same layout on a 1×1 canvas only to count the pages,
+    // so every footer can say "Trang i/n" as soon as its page is finished.
     class Pager {
-        constructor() { this.pages = []; this.add(); }
+        constructor({ dry = false, total = 0, stamp = '' } = {}) {
+            this.dry = dry; this.total = total; this.stamp = stamp; this.count = 0; this.jpgs = [];
+            this.cv = document.createElement('canvas');
+            this.cv.width = dry ? 1 : PW; this.cv.height = dry ? 1 : PH;
+            this.x = this.cv.getContext('2d');
+            this.add();
+        }
         add() {
-            const cv = document.createElement('canvas');
-            cv.width = PW; cv.height = PH;
-            const x = cv.getContext('2d');
+            if (this.count) this.flush();
+            this.count++;
+            const x = this.x;
+            x.textAlign = 'left'; x.textBaseline = 'alphabetic'; spacing(x, 0);
             x.fillStyle = C.white; x.fillRect(0, 0, PW, PH);
-            x.textBaseline = 'alphabetic';
-            this.pages.push(cv); this.x = x; this.y = PM;
-            if (this.pages.length > 1) {
+            this.y = PM;
+            if (this.count > 1) {
                 font(x, 20, 800); spacing(x, 3); x.fillStyle = C.blue; x.fillText('OFFLINE TRACKER', PM, PM - 30); spacing(x, 0);
                 x.fillStyle = C.soft; x.fillRect(PM, PM - 14, PW - 2 * PM, 2);
                 this.y = PM + 30;
             }
         }
+        // footer + encode the finished page
+        flush() {
+            if (this.dry) return;
+            const x = this.x;
+            x.fillStyle = C.soft; x.fillRect(PM, PH - PM + 20, PW - 2 * PM, 2);
+            font(x, 17, 500); x.fillStyle = C.slate; x.textAlign = 'left'; spacing(x, 0);
+            x.fillText('OFFLINE TRACKER · 24 HOURS, YOUR STORY. · Xuất ngày ' + this.stamp, PM, PH - PM + 52);
+            x.textAlign = 'right'; x.fillText(`Trang ${this.count}/${this.total}`, PW - PM, PH - PM + 52); x.textAlign = 'left';
+            this.jpgs.push(jpegBytes(this.cv));
+        }
+        // last page: encode it and release the canvas memory
+        finish() { this.flush(); this.cv.width = 0; this.cv.height = 0; return this.jpgs; }
         room(h) { if (this.y + h > PH - PM - 30) this.add(); }
         text(str, o) {
             o = Object.assign({ size: 24, weight: 400, color: C.slate, lh: 1.5, indent: 0, after: 0, maxW: PW - 2 * PM }, o || {});
@@ -221,10 +260,33 @@
         gap(h) { this.y += h; }
     }
 
+    function jpegBytes(cv) {
+        const url = cv.toDataURL('image/jpeg', 0.9);
+        if (!url.startsWith('data:image/jpeg')) throw new Error('JPEG encoding not supported');
+        const bin = atob(url.slice(url.indexOf(',') + 1));
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+
     async function journalPDF(state) {
         await fontsReady();
         const d = summaryData(state);
-        const pg = new Pager();
+        const stamp = fmt.date(Date.now());
+        const dry = new Pager({ dry: true });
+        drawJournal(dry, state, d);
+        let total = dry.count, pg;
+        // the layout is deterministic, but if the real pass ever needs another page, redo it with the right total
+        for (let attempt = 0; attempt < 2; attempt++) {
+            pg = new Pager({ total, stamp });
+            drawJournal(pg, state, d);
+            if (pg.count === total) break;
+            pg.finish(); total = pg.count;
+        }
+        return buildPDF(pg.finish(), PW, PH);
+    }
+
+    function drawJournal(pg, state, d) {
         const x = pg.x;
 
         // cover header
@@ -238,7 +300,7 @@
         // info table
         const info = [
             ['Thời điểm bắt đầu', fmt.dateTime(d.start)],
-            ['Thời điểm kết thúc', fmt.dateTime(d.end) + (d.c.endedAt && d.c.endedAt < d.c.endAt ? ' (kết thúc sớm)' : '')],
+            ['Thời điểm kết thúc', fmt.dateTime(d.end) + (OT.endedEarly(d.c) ? ' (kết thúc sớm)' : '')],
             ['Tổng thời gian thử thách', fmt.duration(d.dur)],
             ['Nền tảng tạm dừng', d.platforms],
             ['Dự đoán điều khó nhất', d.hardest || '—'],
@@ -271,7 +333,7 @@
             pg.x.fillStyle = i === 0 ? C.blue : C.ice; roundRect(pg.x, tx, ty, tw, th, 14); pg.x.fill();
             const isNum = i < 3;
             font(pg.x, isNum ? 64 : 28, 800); pg.x.fillStyle = i === 0 ? C.white : C.deep;
-            const lines = wrap(pg.x, t[0], tw - 40).slice(0, 2);
+            const lines = clampLines(pg.x, t[0], tw - 40, 2);
             lines.forEach((ln, j) => pg.x.fillText(ln, tx + 22, ty + (isNum ? 76 : 50 + j * 34)));
             let ls = 19; font(pg.x, ls, 500);
             while (pg.x.measureText(t[1]).width > tw - 40 && ls > 14) { ls--; font(pg.x, ls, 500); }
@@ -319,19 +381,6 @@
             pg.text(a || '(Chưa trả lời)', { size: 22, color: a ? C.slate : C.soft, lh: 1.55, after: 22 });
         });
 
-        // footers
-        const n = pg.pages.length;
-        pg.pages.forEach((cv, i) => {
-            const fx = cv.getContext('2d');
-            fx.fillStyle = C.soft; fx.fillRect(PM, PH - PM + 20, PW - 2 * PM, 2);
-            font(fx, 17, 500); fx.fillStyle = C.slate; fx.textAlign = 'left';
-            fx.fillText('OFFLINE TRACKER · 24 HOURS, YOUR STORY. · Xuất ngày ' + fmt.date(Date.now()), PM, PH - PM + 52);
-            fx.textAlign = 'right'; fx.fillText(`Trang ${i + 1}/${n}`, PW - PM, PH - PM + 52); fx.textAlign = 'left';
-        });
-
-        const jpgs = [];
-        for (const cv of pg.pages) jpgs.push(new Uint8Array(await (await toBlob(cv, 'image/jpeg', 0.9)).arrayBuffer()));
-        return buildPDF(jpgs, PW, PH);
     }
 
     // Minimal PDF 1.4 writer: one full-page JPEG per page.
@@ -384,26 +433,25 @@
     }
 
     // ---------- delivering a file ----------
-    // Inside the Claude artifact viewer, downloads go through its `downloads` capability;
-    // on a normal host (Vercel/Netlify) a regular <a download> is used.
-    let dlPromise = null;
-    function claudeDownloads() {
-        if (!window.claude || typeof window.claude.use !== 'function') return Promise.resolve(null);
-        if (!dlPromise) dlPromise = Promise.resolve(window.claude.use('downloads')).catch(() => null);
-        return dlPromise;
-    }
-    claudeDownloads();
+    // iOS / iPadOS (also iPadOS reporting itself as a Mac): <a download> of a blob is unreliable,
+    // above all in the installed (standalone) app, so files go through the share sheet there
+    // ("Lưu vào Tệp", AirDrop…). Elsewhere a normal download is used: on desktop a share dialog
+    // would be the wrong answer to "Tải xuống".
+    const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+    // Returns 'shared' | 'declined' | 'needs-gesture' | 'started' | 'failed'.
     async function deliver(filename, blob) {
-        const dl = await claudeDownloads();
-        if (dl) {
-            try { await dl.save({ filename, data: blob }); return 'saved'; }
-            catch (e) {
-                const code = e && e.code;
-                if (code === 'declined') return 'declined';
-                if (code === 'rate_limited') return 'busy';
-                if (code === 'host_unavailable') return 'host';
-                // other codes: fall through to a plain download
+        if (isIOS() && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+            let file = null;
+            try { file = new File([blob], filename, { type: blob.type }); } catch (e) { /* very old WebKit */ }
+            if (file && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file] }); return 'shared'; }
+                catch (e) {
+                    if (e && e.name === 'AbortError') return 'declined';
+                    // share() needs a recent tap; building a PDF can take longer than that
+                    if (e && e.name === 'NotAllowedError') return 'needs-gesture';
+                    // any other error: fall back to a normal download below
+                }
             }
         }
         try {
@@ -412,7 +460,8 @@
             a.href = url; a.download = filename; a.rel = 'noopener';
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 10000);
-            return 'saved';
+            // the browser gives no signal whether the download really happened
+            return 'started';
         } catch (e) { return 'failed'; }
     }
 

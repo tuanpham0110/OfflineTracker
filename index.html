@@ -26,10 +26,9 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700;800&amp;display=swap">
-<link rel="stylesheet" href="css/styles.css?v=293263de">
+<link rel="preload" href="fonts/open-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/open-sans-vietnamese-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/styles.css?v=3edf518d">
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -45,10 +44,10 @@
     "publisher": { "@type": "Organization", "name": "Tạp chí OFFLINE" }
 }
 </script>
-<script src="js/store.js?v=c0a67a5d" defer></script>
-<script src="js/ui.js?v=4c046efd" defer></script>
-<script src="js/export.js?v=6f961001" defer></script>
-<script src="js/app.js?v=b0e15358" defer></script>
+<script src="js/store.js?v=5b074921" defer></script>
+<script src="js/ui.js?v=967c88ec" defer></script>
+<script src="js/export.js?v=ebc80575" defer></script>
+<script src="js/app.js?v=311b412f" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-skip>Bỏ qua tới nội dung chính</a>
@@ -136,7 +135,7 @@
                 <div class="alert alert--info hero__resume" id="resume" hidden>
                     <i data-icon="clock"></i>
                     <div><strong id="resume-title">Bạn đang có một hành trình đang diễn ra.</strong><span id="resume-sub"></span>
-                        <div style="margin-top:10px"><a class="btn" href="#journey">Tiếp tục hành trình</a></div></div>
+                        <div class="mt-10"><a class="btn" href="#journey">Tiếp tục hành trình</a></div></div>
                 </div>
             </div>
             <div class="dial" aria-hidden="true">
@@ -144,7 +143,7 @@
                 <div class="dial__label"><div><div class="dial__big">24<span>H</span></div><div class="dial__cap">KHÔNG MẠNG XÃ HỘI</div></div></div>
             </div>
         </div>
-        <div class="wrap" style="margin-top:28px">
+        <div class="wrap mt-28">
             <nav class="toc" aria-label="Trên trang này">
                 <a href="#welcome" data-section="about">24 giờ offline là gì?</a>
                 <a href="#welcome" data-section="rules">Quy tắc tham gia</a>
@@ -157,7 +156,7 @@
         <div class="wrap split">
             <div>
                 <p class="kicker">Thử thách</p>
-                <h2 class="t-h1" id="about-title" style="margin-top:8px">24 GIỜ OFFLINE LÀ GÌ?</h2>
+                <h2 class="t-h1 mt-8" id="about-title">24 GIỜ OFFLINE LÀ GÌ?</h2>
             </div>
             <div class="about">
                 <p>Trong 24 giờ, bạn tạm ngưng sử dụng các nền tảng mạng xã hội đã chọn. Điện thoại vẫn được sử dụng cho học tập, công việc, liên lạc và các tình huống cần thiết.</p>
@@ -169,7 +168,7 @@
     <section class="band" id="rules" aria-labelledby="rules-title">
         <div class="wrap">
             <p class="kicker">Quy tắc tham gia</p>
-            <h2 class="t-h1" id="rules-title" style="margin-top:8px">Bốn điều cần nhớ</h2>
+            <h2 class="t-h1 mt-8" id="rules-title">Bốn điều cần nhớ</h2>
             <ol class="rules">
                 <li class="card rule reveal"><span class="rule__no" aria-hidden="true">01</span><div><h3 class="rule__title">Tạm dừng mạng xã hội</h3><p>Chọn những nền tảng bạn muốn tạm ngưng trong 24 giờ: TikTok, Facebook, Instagram.</p></div></li>
                 <li class="card rule reveal"><span class="rule__no" aria-hidden="true">02</span><div><h3 class="rule__title">Giữ điện thoại cho những việc cần thiết</h3><p>Bạn vẫn có thể sử dụng điện thoại để liên lạc, học tập, làm việc, tra cứu thông tin và xử lý tình huống khẩn cấp.</p></div></li>
@@ -190,29 +189,29 @@
             <div>
                 <form class="card" id="setup-form" novalidate aria-describedby="setup-required">
                     <div class="alert alert--error" id="setup-errors" role="alert" tabindex="-1" hidden></div>
-                    <p class="t-small t-muted" id="setup-required" style="margin-bottom:20px">Các mục có dấu <span class="req" aria-hidden="true">*</span> là bắt buộc.</p>
-                    <fieldset class="field" id="f-platforms" aria-describedby="e-platforms">
+                    <p class="t-small t-muted mb-20" id="setup-required">Các mục có dấu <span class="req" aria-hidden="true">*</span> là bắt buộc.</p>
+                    <fieldset class="field" id="f-platforms">
                         <legend class="field__label">Nền tảng muốn tạm dừng <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips" id="platform-chips"></div>
                         <p class="field__error" id="e-platforms"><i data-icon="alert"></i>Hãy chọn ít nhất một nền tảng.</p>
                     </fieldset>
-                    <fieldset class="field" id="f-start" aria-describedby="e-start">
+                    <fieldset class="field" id="f-start">
                         <legend class="field__label">Thời gian bắt đầu <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips">
                             <label class="chip"><input type="radio" name="startMode" value="now" checked><span><i data-icon="check"></i>Bắt đầu ngay</span></label>
                             <label class="chip"><input type="radio" name="startMode" value="later"><span><i data-icon="check"></i>Chọn thời điểm bắt đầu</span></label>
                         </div>
-                        <div id="start-at-wrap" hidden style="margin-top:14px">
+                        <div class="mt-14" id="start-at-wrap" hidden>
                             <label class="field__label" for="start-at">Thời điểm bắt đầu</label>
-                            <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start e-start">
+                            <input class="input" type="datetime-local" id="start-at" aria-describedby="h-start">
                             <p class="field__hint" id="h-start">Trong vòng 7 ngày tới. Đồng hồ 24 giờ tự chạy từ lúc này.</p>
                         </div>
                         <p class="field__error" id="e-start"><i data-icon="alert"></i>Hãy chọn một thời điểm trong tương lai (tối đa 7 ngày tới).</p>
                     </fieldset>
-                    <fieldset class="field" id="f-hardest" aria-describedby="e-hardest">
+                    <fieldset class="field" id="f-hardest">
                         <legend class="field__label">Điều gì khiến bạn nghĩ mình sẽ khó rời xa mạng xã hội nhất? <span class="req" aria-hidden="true">*</span></legend>
                         <div class="chips chips--list" id="hardest-chips"></div>
-                        <div id="hardest-other-wrap" hidden style="margin-top:10px">
+                        <div class="mt-10" id="hardest-other-wrap" hidden>
                             <label class="sr-only" for="hardest-other">Điều khác</label>
                             <input class="input" id="hardest-other" maxlength="120" placeholder="Viết ngắn điều của bạn...">
                         </div>
@@ -265,20 +264,20 @@
             <div class="alert alert--info" id="scheduled-card" hidden>
                 <i data-icon="clock"></i>
                 <div><strong>Hành trình sẽ bắt đầu lúc <span id="sched-at"></span></strong>Đồng hồ phía trên đang đếm ngược tới lúc bắt đầu.
-                    <div style="margin-top:10px"><button class="btn" type="button" data-action="start-now">Bắt đầu ngay</button></div></div>
+                    <div class="mt-10"><button class="btn" type="button" data-action="start-now">Bắt đầu ngay</button></div></div>
             </div>
             <div class="alert alert--info" id="done-card" hidden>
                 <i data-icon="flag"></i>
                 <div><strong>Hành trình 24 giờ đã khép lại.</strong>Cùng nhìn lại những gì bạn đã ghi nhận.
-                    <div style="margin-top:10px"><a class="btn" href="#summary">Xem tổng kết</a></div></div>
+                    <div class="mt-10"><a class="btn" href="#summary">Xem tổng kết</a></div></div>
             </div>
         </div>
 
-        <section class="band band--deep" id="checkin-band" aria-labelledby="checkin-title" style="margin-top:32px">
+        <section class="band band--deep mt-32" id="checkin-band" aria-labelledby="checkin-title">
             <div class="wrap cta-band">
                 <div>
                     <h2 class="t-h1" id="checkin-title">Một lần muốn mở điện thoại?</h2>
-                    <p class="t-lead" style="margin-top:8px">Hãy ghi lại khoảnh khắc đó. Chỉ mất khoảng 30 giây.</p>
+                    <p class="t-lead mt-8">Hãy ghi lại khoảnh khắc đó. Chỉ mất khoảng 30 giây.</p>
                 </div>
                 <button class="btn btn--lg btn--inverse" type="button" data-action="open-checkin"><i data-icon="plus"></i>GHI NHẬN MỘT LẦN THÔI THÚC</button>
             </div>
@@ -287,7 +286,7 @@
         <div class="band">
             <div class="wrap split">
                 <section aria-labelledby="recent-title">
-                    <div class="row row--between" style="margin-bottom:16px">
+                    <div class="row row--between mb-16">
                         <h2 class="t-h2" id="recent-title">Nhật ký gần đây</h2>
                         <a class="btn btn--text" href="#log">Xem toàn bộ<i data-icon="arrow"></i></a>
                     </div>
@@ -295,13 +294,13 @@
                 </section>
                 <aside class="card card--ice" aria-labelledby="alts-title">
                     <h2 class="t-h2" id="alts-title">THAY VÌ LƯỚT, BẠN CÓ THỂ...</h2>
-                    <p class="t-small t-muted" style="margin-top:4px">Chỉ là gợi ý, không bắt buộc.</p>
+                    <p class="t-small t-muted mt-4">Chỉ là gợi ý, không bắt buộc.</p>
                     <ul class="alts" id="alts"></ul>
                 </aside>
             </div>
         </div>
 
-        <div class="wrap" style="padding-bottom:8px">
+        <div class="wrap pb-8">
             <button class="btn btn--text" type="button" data-action="end-early" id="end-early">Kết thúc hành trình sớm</button>
         </div>
     </div>
@@ -318,7 +317,7 @@
         <p class="kicker">MY OFFLINE LOG</p>
         <h1 class="t-h1" id="log-title">NHỮNG KHOẢNH KHẮC BẠN ĐÃ GHI LẠI</h1>
         <p class="t-lead">Mỗi lần check-in là một dữ liệu nhỏ giúp bạn nhìn lại thói quen sử dụng mạng xã hội của mình.</p>
-        <nav class="toc" aria-label="Trên trang này" style="margin-top:20px">
+        <nav class="toc mt-20" aria-label="Trên trang này">
             <a href="#log" data-section="stats">Thống kê</a>
             <a href="#log" data-section="charts">Biểu đồ</a>
             <a href="#log" data-section="timeline">Dòng thời gian</a>
@@ -328,7 +327,7 @@
     <section class="wrap" id="stats" aria-label="Thống kê cá nhân"><div id="log-stats"></div></section>
     <section class="wrap" id="charts" aria-label="Biểu đồ"><div class="charts" id="log-charts"></div></section>
 
-    <section class="band band--ice" id="timeline" aria-labelledby="timeline-title" style="margin-top:40px">
+    <section class="band band--ice mt-40" id="timeline" aria-labelledby="timeline-title">
         <div class="wrap">
             <div class="row row--between">
                 <h2 class="t-h2" id="timeline-title">Nhật ký theo dòng thời gian</h2>
@@ -341,7 +340,7 @@
                 <div><label for="flt-choice">Lựa chọn</label><select class="select" id="flt-choice"></select></div>
                 <button class="btn btn--secondary" type="reset" id="flt-reset">Bỏ lọc</button>
             </form>
-            <p class="t-small" id="filter-count" aria-live="polite" style="margin-bottom:8px"></p>
+            <p class="t-small mb-8" id="filter-count" aria-live="polite"></p>
             <div class="card" id="timeline-list"></div>
         </div>
     </section>
@@ -374,15 +373,15 @@
         <div class="summary-hero">
             <div class="wrap">
                 <p class="kicker">MY 24 HOURS</p>
-                <h1 class="t-display" id="sum-title" style="margin-top:8px">24 HOURS. YOUR STORY.</h1>
+                <h1 class="t-display mt-8" id="sum-title">24 HOURS. YOUR STORY.</h1>
                 <p class="t-lead" id="sum-lead">Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.</p>
             </div>
         </div>
         <section class="band" aria-labelledby="results-title">
             <div class="wrap">
-                <h2 class="t-h2" id="results-title" style="margin-bottom:16px">Kết quả hành trình</h2>
+                <h2 class="t-h2 mb-16" id="results-title">Kết quả hành trình</h2>
                 <div class="facts" id="results"></div>
-                <p class="t-small t-muted" style="margin-top:10px">Số liệu được tính từ những gì bạn tự ghi nhận. “Không mở ứng dụng” gồm: tiếp tục không mở, chuyển sang hoạt động khác và dùng điện thoại cho mục đích cần thiết.</p>
+                <p class="t-small t-muted mt-10">Số liệu được tính từ những gì bạn tự ghi nhận. “Không mở ứng dụng” gồm: tiếp tục không mở, chuyển sang hoạt động khác và dùng điện thoại cho mục đích cần thiết.</p>
             </div>
         </section>
         <section class="band band--ice" aria-labelledby="reflect-title">
@@ -391,7 +390,8 @@
                     <p class="kicker">Tự phản tư</p>
                     <h2 class="t-h1" id="reflect-title">SAU 24 GIỜ, BẠN NHẬN RA ĐIỀU GÌ?</h2>
                     <p class="t-muted">Không có câu trả lời đúng hay sai. Câu trả lời được lưu tự động trên thiết bị này và có trong file PDF.</p>
-                    <p class="saved" id="reflect-saved" role="status" aria-live="polite"></p>
+                    <p class="saved" id="reflect-saved"></p>
+                    <p class="sr-only" id="reflect-live" role="status" aria-live="polite"></p>
                 </div>
                 <form class="card" id="reflect-form" novalidate></form>
             </div>
@@ -468,7 +468,7 @@
         </div>
         <div class="sheet__progress" aria-hidden="true"><i id="ci-progress"></i></div>
         <div class="sheet__body" id="checkin-body">
-            <div class="alert alert--error" id="ci-errors" role="alert" tabindex="-1" hidden style="margin-bottom:20px"></div>
+            <div class="alert alert--error mb-20" id="ci-errors" role="alert" tabindex="-1" hidden></div>
             <div id="checkin-fields"></div>
         </div>
         <div class="sheet__foot">

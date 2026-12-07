@@ -98,7 +98,7 @@
     }
     function doScroll(id) {
         const el = document.getElementById(id); if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        el.scrollIntoView({ behavior: UI.scrollBehavior(), block: 'start' });
         const h = $('h1, h2, legend', el);
         if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
     }
@@ -159,7 +159,7 @@
         $('#flt-feel').innerHTML = opt(OT.FEELINGS, 'Tất cả cảm xúc');
         $('#flt-choice').innerHTML = opt(OT.CHOICES, 'Tất cả lựa chọn');
         $('#checkin-fields').innerHTML =
-            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint ci-ts-error"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p><p class="field__error" id="ci-ts-error">${icon('alert')}<span id="ci-ts-error-text"></span></p></div>` +
+            `<div class="field" id="ci-ts-wrap" hidden><label class="field__label" for="ci-ts">Thời điểm ghi nhận</label><input class="input" type="datetime-local" id="ci-ts" aria-describedby="ci-ts-hint"><p class="field__hint" id="ci-ts-hint">Chỉnh lại nếu bạn ghi nhận muộn hơn thời điểm thực tế.</p><p class="field__error" id="ci-ts-error">${icon('alert')}<span id="ci-ts-error-text"></span></p></div>` +
             UI.choiceGroup({ name: 'app', legend: 'Câu 1. Bạn muốn mở ứng dụng nào?', options: OT.APPS }) +
             UI.choiceGroup({ name: 'context', legend: 'Câu 2. Điều gì đang xảy ra lúc đó?', options: OT.CONTEXTS }) +
             UI.choiceGroup({ name: 'feeling', legend: 'Câu 3. Bạn đang cảm thấy thế nào?', options: OT.FEELINGS }) +
@@ -238,7 +238,7 @@
         }
         const multiDay = new Set(list.map((e) => fmt.dayKey(e.ts))).size > 1;
         box.innerHTML = `<ul class="entries">${list.slice(0, 6).map((e) => entry(e, { showDay: multiDay })).join('')}</ul>` +
-            (list.length > 6 ? `<p class="t-small t-muted" style="margin-top:12px">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
+            (list.length > 6 ? `<p class="t-small t-muted mt-12">Đang hiển thị 6/${list.length} lần gần nhất. <a href="#log" data-section="timeline">Xem tất cả</a></p>` : '');
     }
 
     // live timer — always derived from saved timestamps
@@ -315,6 +315,7 @@
                 <div class="card is-wide"><h2 class="card__title">Số lần check-in theo khung giờ</h2>${UI.cols(OT.WINDOWS.map((w) => ({ n: win[w.v] || 0, label: w.l, title: w.long })), 'Biểu đồ số lần check-in theo khung 3 giờ: ' + OT.WINDOWS.map((w) => `${w.long} ${win[w.v] || 0} lần`).join(', '))}</div>
                 <div class="card"><h2 class="card__title">Cảm xúc</h2>${UI.bars(OT.FEELINGS.map((o) => ({ label: o.l, n: s.topFeeling.counts[o.v] || 0 })))}</div>
                 <div class="card"><h2 class="card__title">Nền tảng được nhắc đến</h2>${UI.bars(OT.APPS.map((o) => ({ label: o.l, n: s.topApp.counts[o.v] || 0 })))}</div>`;
+            UI.sizeCharts($('#log-charts'));
         }
         renderTimeline();
     }
@@ -361,7 +362,7 @@
             return;
         }
         const end = OT.endOf(c), dur = end - c.startAt, s = OT.stats(state.checkins);
-        const early = c.endedAt && c.endedAt < c.endAt;
+        const early = OT.endedEarly(c);
         $('#sum-lead').textContent = early
             ? `Bạn vừa dành ${fmt.duration(dur)} để quan sát cách mình sử dụng mạng xã hội. Mỗi khoảng thời gian đều đáng được nhìn lại.`
             : 'Bạn vừa dành 24 giờ để quan sát cách mình sử dụng mạng xã hội.';
@@ -379,14 +380,23 @@
     // Reflection answers are saved 400 ms after typing stops. Answers typed but not yet
     // saved are tracked in dirtyRefl so a reload of state (tab shown again, another tab
     // saved) keeps them, and they are written at once when the page is hidden or closed.
-    let reflTimer = null;
+    // #reflect-saved shows the save state on screen only; screen readers hear it through
+    // #reflect-live, once when leaving an answer (not every 400 ms while typing), or at once on failure.
+    let reflTimer = null, savedUnannounced = false, failAnnounced = false;
     const dirtyRefl = new Set();
+    function announceRefl(msg) {
+        const live = $('#reflect-live');
+        live.textContent = '';
+        setTimeout(() => { live.textContent = msg; }, 50); // a changed text is announced even if equal to the last one
+    }
     function flushReflection() {
         if (!reflTimer && !dirtyRefl.size) return;
         clearTimeout(reflTimer); reflTimer = null;
         const ok = persist();
         dirtyRefl.clear();
         $('#reflect-saved').textContent = ok ? `Đã lưu tự động lúc ${fmt.time(now())}` : 'Không lưu được vào bộ nhớ trình duyệt.';
+        if (ok) { savedUnannounced = true; failAnnounced = false; }
+        else if (!failAnnounced) { failAnnounced = true; savedUnannounced = false; announceRefl('Không lưu được câu trả lời vào bộ nhớ trình duyệt.'); }
     }
     function reloadState() {
         const cid = state.challenge && state.challenge.id;
@@ -404,6 +414,11 @@
         $('#reflect-saved').textContent = 'Đang lưu...';
         clearTimeout(reflTimer);
         reflTimer = setTimeout(flushReflection, 400);
+    });
+    $('#reflect-form').addEventListener('focusout', (e) => {
+        if (!e.target.closest('textarea')) return;
+        flushReflection();
+        if (savedUnannounced) { savedUnannounced = false; announceRefl('Đã lưu câu trả lời.'); }
     });
     $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
 
@@ -425,6 +440,8 @@
         const fs = e.target.closest('.field'); if (fs) UI.markField(fs, false);
         if (!$('#setup-errors').hidden) validateSetup(false);
     });
+    // a journey may be scheduled up to 7 days ahead, however long a journey lasts (DAY_MS)
+    const MAX_SCHEDULE_MS = 7 * 24 * 60 * 60 * 1000;
     function validateSetup(showSummary) {
         const f = $('#setup-form');
         const platforms = $$('input[name="platform"]:checked', f).map((i) => i.value);
@@ -435,14 +452,14 @@
         if (!platforms.length) errors.push({ id: 'f-platforms', label: 'Chọn ít nhất một nền tảng muốn tạm dừng.' });
         if (mode === 'later') {
             const ts = $('#start-at').value ? new Date($('#start-at').value).getTime() : NaN;
-            if (!Number.isFinite(ts) || ts <= now() || ts > now() + 7 * OT.DAY_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
+            if (!Number.isFinite(ts) || ts <= now() || ts > now() + MAX_SCHEDULE_MS) errors.push({ id: 'f-start', label: 'Chọn thời điểm bắt đầu trong tương lai (tối đa 7 ngày tới).' });
             else startAt = ts;
         }
         if (!hardest) errors.push({ id: 'f-hardest', label: 'Chọn điều bạn nghĩ sẽ khó nhất.' });
         ['f-platforms', 'f-start', 'f-hardest'].forEach((id) => UI.markField($('#' + id), errors.some((e) => e.id === id)));
         $('#start-at').toggleAttribute('aria-invalid', errors.some((e) => e.id === 'f-start'));
         UI.errorSummary($('#setup-errors'), errors, errors.length ? `Còn ${errors.length} mục cần hoàn thành trước khi bắt đầu` : '');
-        if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('#setup-errors').focus({ preventScroll: true }); }
+        if (errors.length && showSummary) { $('#setup-errors').scrollIntoView({ block: 'center', behavior: UI.scrollBehavior() }); $('#setup-errors').focus({ preventScroll: true }); }
         return { ok: !errors.length, platforms, mode, hardest, startAt };
     }
     $('#setup-form').addEventListener('submit', (e) => {
@@ -566,7 +583,7 @@
                 return;
             }
             const note = $('#ci-note').value.trim().slice(0, 500);
-            const wasEditing = !!editingId;
+            const wasEditing = !!editingId, editedId = editingId;
             if (wasEditing) {
                 const it = state.checkins.find((x) => x.id === editingId);
                 if (!it) {
@@ -586,10 +603,38 @@
             if (!ok) UI.toast('Đã ghi nhận nhưng trình duyệt không cho lưu lâu dài.', { type: 'error' });
             else UI.toast(wasEditing ? 'Đã cập nhật check-in.' : 'Đã ghi lại một khoảnh khắc trong hành trình của bạn.');
             await closing;
+            if (wasEditing) focusEntry(editedId);
         } finally {
             saving = false; btn.disabled = false;
         }
     });
+
+    // ---------- focus after a list change ----------
+    // Editing, deleting or restoring a check-in re-renders the lists, which removes the button
+    // that had focus (and the one a closing dialog would return focus to); focus then falls back
+    // to <body>. Put it back on the same row, else its neighbour, else the list heading.
+    const rowButton = (page, id) => (id ? $$('[data-view]', page).find((b) => b.dataset.view === id) : null);
+    function focusEntry(id, neighbour, force) {
+        const page = $('.page.is-active');
+        if (!page || UI.anyDialogOpen()) return;
+        const a = document.activeElement;
+        // focus is still somewhere sensible (a dialog that closed after its opener was removed
+        // can leave focus on its own, now hidden, close button)
+        if (!force && a && a !== document.body && a.isConnected && !a.closest('dialog')) return;
+        let t = rowButton(page, id) || rowButton(page, neighbour);
+        if (!t) {
+            t = $('#recent-title, #timeline-title', page);
+            if (t) t.setAttribute('tabindex', '-1');
+        }
+        if (t) t.focus();
+    }
+    // The row shown after (else before) this one in the current page, to take focus if it goes.
+    function neighbourOf(id) {
+        const page = $('.page.is-active'); if (!page) return null;
+        const ids = $$('[data-view]', page).map((b) => b.dataset.view);
+        const i = ids.indexOf(id);
+        return i < 0 ? null : ids[i + 1] || ids[i - 1] || null;
+    }
 
     // ---------- detail / delete ----------
     let detailId = null;
@@ -610,11 +655,14 @@
         const e = state.checkins[idx];
         if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
         const cid = state.challenge && state.challenge.id;
+        const next = neighbourOf(id);
         state.checkins.splice(idx, 1); persist(); renderAll();
+        focusEntry(null, next);
         UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => {
             // only restore into the same journey (not one started or wiped in the meantime)
             if (!state.challenge || state.challenge.id !== cid) { UI.toast('Không thể hoàn tác vì hành trình đã thay đổi.', { type: 'info' }); return; }
             if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); }
+            focusEntry(e.id, null, true); // the toast button that had focus is being hidden
             UI.toast('Đã khôi phục bản ghi.');
         } } });
     }
@@ -628,14 +676,18 @@
         UI.setLoading(btn, true, kind === 'png' ? 'Đang tạo ảnh...' : kind === 'pdf' ? 'Đang tạo PDF...' : 'Đang chuẩn bị...');
         const stamp = fmt.dayKey(state.challenge.startAt);
         try {
-            if (kind === 'json') report(await OT.exporter.deliver(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state)), 'dữ liệu JSON');
-            else if (kind === 'pdf') report(await OT.exporter.deliver(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state)), 'nhật ký PDF');
+            if (kind === 'json') await saveFile(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state), 'dữ liệu JSON');
+            else if (kind === 'pdf') await saveFile(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state), 'nhật ký PDF');
             else if (kind === 'png') {
                 const blob = await OT.exporter.summaryPNG(state);
+                releasePreview();
                 const img = $('#pv-img');
-                if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
                 img.src = img.dataset.url = URL.createObjectURL(blob);
-                $('#pv-save').onclick = async (ev) => { UI.setLoading(ev.currentTarget, true, 'Đang lưu...'); const b = ev.currentTarget; report(await OT.exporter.deliver(`offline-tracker-tong-ket-${stamp}.png`, blob), 'ảnh tổng kết'); UI.setLoading(b, false); };
+                $('#pv-save').onclick = async (ev) => {
+                    const b = ev.currentTarget;
+                    UI.setLoading(b, true, 'Đang lưu...');
+                    try { await saveFile(`offline-tracker-tong-ket-${stamp}.png`, blob, 'ảnh tổng kết'); } finally { UI.setLoading(b, false); }
+                };
                 UI.openDialog($('#dlg-preview'));
             }
         } catch (err) {
@@ -643,13 +695,25 @@
             UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
         } finally { busy = false; UI.setLoading(btn, false); }
     }
-    function report(res, what) {
-        if (res === 'saved') UI.toast(`Đã tải ${what}.`);
-        else if (res === 'declined') UI.toast('Đã hủy tải xuống.', { type: 'info' });
-        else if (res === 'busy') UI.toast('Đang có một yêu cầu tải xuống, hãy thử lại sau giây lát.', { type: 'info' });
-        else if (res === 'host') UI.toast('Ứng dụng này chưa hỗ trợ lưu file. Hãy mở trang bằng trình duyệt.', { type: 'error' });
+    // Hands a file to the browser and tells the user what actually happened.
+    async function saveFile(filename, blob, what) {
+        const res = await OT.exporter.deliver(filename, blob);
+        if (res === 'started') UI.toast(`Đang tải xuống ${what}.`);
+        else if (res === 'shared') UI.toast(`Đã lưu hoặc chia sẻ ${what}.`);
+        else if (res === 'declined') UI.toast(`Bạn đã hủy, ${what} chưa được lưu.`, { type: 'info' });
+        // iOS only opens the share sheet straight after a tap: offer a button for a fresh tap
+        else if (res === 'needs-gesture') UI.toast(`${what[0].toUpperCase() + what.slice(1)} đã sẵn sàng.`, { type: 'info', action: { label: 'Lưu file', run: () => saveFile(filename, blob, what) } });
         else UI.toast('Trình duyệt chặn tải xuống. Hãy thử trình duyệt khác.', { type: 'error' });
     }
+    // The preview image holds an object URL (and the save button a reference to the PNG):
+    // release both when the preview closes, not only when the next image is made.
+    function releasePreview() {
+        const img = $('#pv-img');
+        if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+        img.removeAttribute('src');
+        $('#pv-save').onclick = null;
+    }
+    $('#dlg-preview').addEventListener('close', releasePreview);
 
     // ---------- global click handling ----------
     document.addEventListener('click', async (e) => {
@@ -684,7 +748,7 @@
         } else if (a === 'download-backup') {
             const raw = OT.backup();
             if (!raw) { UI.toast('Không tìm thấy bản gốc để tải.', { type: 'error' }); return; }
-            report(await OT.exporter.deliver(`offline-tracker-ban-goc-${fmt.dayKey(now())}.txt`, new Blob([raw], { type: 'text/plain' })), 'bản gốc');
+            await saveFile(`offline-tracker-ban-goc-${fmt.dayKey(now())}.txt`, new Blob([raw], { type: 'text/plain' }), 'bản gốc');
         } else if (a === 'dismiss-banner') {
             OT.dismissCorruption(); updateBanner();
         } else if (a === 'export-pdf') doExport('pdf', t);
@@ -729,5 +793,4 @@
     loop();
     registerSW();
     watchCta();
-    window.__OT_APP = { getState: () => state, renderAll };
 })();

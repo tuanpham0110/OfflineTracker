@@ -4,7 +4,7 @@
      icon()        any line icon
      stat()        5.12 Stats          fact()     5.12 Facts
      empty()       5.15 Empty state    state()    6 State page
-     entry()       5.14 Log entries    bars()/cols()  5.13 Charts
+     bars()/cols() 5.13 Charts         (entry(), 5.14 Log entries, is in app.js)
      choiceGroup() 5.9/5.10 Form field with chips
      errorSummary() 5.11 Alerts        setLoading() 5.5 Buttons
      toast(), dialog helpers, confirm  5.17/5.18 */
@@ -60,26 +60,37 @@
         `<div class="empty"><div class="empty__icon">${icon(ic)}</div><p class="empty__title">${esc(title)}</p>${text ? `<p class="empty__text">${esc(text)}</p>` : ''}${action}</div>`;
 
     const state = ({ icon: ic, title, text, actions }) =>
-        `<div class="state"><div class="empty__icon">${icon(ic)}</div><h1 class="t-h1">${esc(title)}</h1><p class="t-lead" style="margin:12px auto 0">${esc(text)}</p><div class="btn-group">${actions}</div></div>`;
+        `<div class="state"><div class="empty__icon">${icon(ic)}</div><h1 class="t-h1">${esc(title)}</h1><p class="t-lead">${esc(text)}</p><div class="btn-group">${actions}</div></div>`;
 
     const bars = (rows) => {
         const max = Math.max(1, ...rows.map((r) => r.n));
-        return `<div class="bars">${rows.map((r) => `<div class="bars__r"><span class="bars__l" title="${esc(r.label)}">${esc(r.label)}</span><span class="bars__t"><i style="width:${(r.n / max) * 100}%"></i></span><span class="bars__n">${r.n}</span></div>`).join('')}</div>`;
+        return `<div class="bars">${rows.map((r) => `<div class="bars__r"><span class="bars__l" title="${esc(r.label)}">${esc(r.label)}</span><span class="bars__t"><i data-w="${(r.n / max) * 100}"></i></span><span class="bars__n">${r.n}</span></div>`).join('')}</div>`;
     };
+
+    // Bar lengths come in data-w / data-h and are set through the CSSOM once the markup is in
+    // the page: inline style="" attributes would need 'unsafe-inline' in the CSP.
+    function sizeCharts(root) {
+        $$('[data-w]', root).forEach((el) => { el.style.width = el.dataset.w + '%'; });
+        $$('[data-h]', root).forEach((el) => { el.style.height = el.dataset.h + '%'; });
+    }
 
     const cols = (rows, aria) => {
         const max = Math.max(1, ...rows.map((r) => r.n));
-        return `<div class="cols" role="img" aria-label="${esc(aria)}">${rows.map((r) => `<div class="cols__c"><span class="cols__n">${r.n || ''}</span><span class="cols__b ${r.n ? '' : 'is-zero'}" style="height:${r.n ? (r.n / max) * 100 : 1}%" title="${esc(r.title)}: ${r.n}"></span></div>`).join('')}</div>` +
+        return `<div class="cols" role="img" aria-label="${esc(aria)}">${rows.map((r) => `<div class="cols__c"><span class="cols__n">${r.n || ''}</span><span class="cols__b ${r.n ? '' : 'is-zero'}" data-h="${r.n ? (r.n / max) * 100 : 1}" title="${esc(r.title)}: ${r.n}"></span></div>`).join('')}</div>` +
             `<div class="cols__labels" aria-hidden="true">${rows.map((r) => `<span>${esc(r.label)}</span>`).join('')}</div>`;
     };
 
     // ---- Forms ----
     const choiceGroup = ({ name, legend, options, type = 'radio', list = false, required = true, checked = [] }) => `
-        <fieldset class="field" data-group="${name}" id="g-${name}" aria-describedby="ge-${name}">
+        <fieldset class="field" data-group="${name}" id="g-${name}">
             <legend class="field__label">${legend}${required ? ' <span class="req" aria-hidden="true">*</span>' : ''}</legend>
             <div class="chips ${list ? 'chips--list' : ''}">${options.map((o) => `<label class="chip"><input type="${type}" name="${name}" value="${esc(o.v)}"${checked.includes(o.v) ? ' checked' : ''}${required && type === 'radio' ? ' aria-required="true"' : ''}><span>${icon('check')}${esc(o.l)}</span></label>`).join('')}</div>
             <p class="field__error" id="ge-${name}">${icon('alert')}<span>Hãy chọn một đáp án.</span></p>
         </fieldset>`;
+
+    // Scripted scrolls ignore the CSS scroll-behavior rule, so they check the setting themselves.
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    const scrollBehavior = () => (motionQuery && motionQuery.matches ? 'auto' : 'smooth');
 
     // errors: [{ id: fieldId, label: 'message' }]
     function errorSummary(box, errors, title) {
@@ -89,14 +100,28 @@
         $$('[data-jump]', box).forEach((b) => b.addEventListener('click', () => {
             const f = document.getElementById(b.dataset.jump);
             if (!f) return;
-            f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            f.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
             const inp = $('input, select, textarea', f) || f;
             inp.focus({ preventScroll: true });
         }));
     }
+    // Adds or removes one id in an aria-describedby list, keeping the others (e.g. a hint).
+    function describedBy(node, id, on) {
+        const ids = (node.getAttribute('aria-describedby') || '').split(/\s+/).filter((x) => x && x !== id);
+        if (on) ids.push(id);
+        if (ids.length) node.setAttribute('aria-describedby', ids.join(' ')); else node.removeAttribute('aria-describedby');
+    }
+    // The error text is linked with aria-describedby only while the field is invalid: a hidden
+    // element referenced there is still read out, so a permanent link would announce
+    // "Hãy chọn…" on every visit to a field that is fine.
     function markField(el, invalid) {
         el.classList.toggle('is-invalid', !!invalid);
         $$('input', el).forEach((i) => { if (invalid) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); });
+        const err = $('.field__error[id]', el);
+        if (!err) return;
+        const targets = $$('input, textarea, select', el).filter((i) => i.type !== 'radio' && i.type !== 'checkbox');
+        if (el.tagName === 'FIELDSET') targets.unshift(el);
+        targets.forEach((t) => describedBy(t, err.id, !!invalid));
     }
 
     function setLoading(btn, on, label) {
@@ -150,7 +175,8 @@
         openDialog(d);
         return new Promise((resolve) => {
             let settled = false;
-            const done = (v) => { if (settled) return; settled = true; $('#cf-yes').onclick = null; $('#cf-no').onclick = null; closeDialog(d); resolve(v); };
+            // resolve once the dialog is really closed, so the caller's focus changes are not undone by it
+            const done = (v) => { if (settled) return; settled = true; $('#cf-yes').onclick = null; $('#cf-no').onclick = null; closeDialog(d).then(() => resolve(v)); };
             d.addEventListener('close', () => done(false), { once: true });
             $('#cf-yes').onclick = () => done(true);
             $('#cf-no').onclick = () => done(false);
@@ -158,5 +184,5 @@
         });
     }
 
-    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, choiceGroup, errorSummary, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
+    window.UI = { esc, $, $$, icon, hydrate, stat, fact, empty, state, bars, cols, sizeCharts, choiceGroup, errorSummary, scrollBehavior, markField, setLoading, toast, hideToast, openDialog, closeDialog, wireDialogs, anyDialogOpen, confirm };
 })();

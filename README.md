@@ -70,7 +70,8 @@ js/ui.js                Component dùng chung: icon, stat, fact, empty, state, b
                         choiceGroup, errorSummary, setLoading, toast, dialog, confirm
 js/export.js            Định dạng ngày giờ, xuất ảnh PNG, PDF (tự dựng, không thư viện), JSON
 js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư
-sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng
+fonts/                  Open Sans (woff2 latin + vietnamese) và giấy phép OFL
+sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng (kể cả font, ngay từ lần đầu)
 404.html, robots.txt, og-image.jpg     SEO
 netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…), cache — SINH TỰ ĐỘNG, đừng sửa tay
 tools/                  headers.json (nguồn duy nhất của header), sync.mjs (version + sinh file header),
@@ -80,18 +81,21 @@ qr/                     File QR và poster
 
 ## Chuẩn giao diện
 
-- **Font:** Open Sans (Google Fonts CDN, `display=swap`), 1 họ chữ, thang cỡ cố định `--fs-xs … --fs-3xl`.
-- **Màu:** chỉ 6 mã trong brief, khai báo ở `:root`.
+- **Font:** Open Sans tự host trong `fonts/` (variable font, trục độ đậm 400–800, subset `latin` + `vietnamese`, khoảng 64KB, giấy phép SIL OFL 1.1 trong `fonts/OFL.txt`), `font-display: swap`, 1 họ chữ, thang cỡ cố định `--fs-xs … --fs-3xl`. Không tải gì từ máy chủ bên thứ ba.
+- **Màu:** chỉ 6 mã trong brief, khai báo ở `:root`. Riêng viền ô nhập và chip dùng `--control` (màu `--deep` ở độ đậm 60%) để đạt tương phản 3:1 theo WCAG 1.4.11.
 - **Khoảng cách:** lưới 4px (`--s1 … --s16`), vùng chạm tối thiểu 44–48px.
 - **Thiết kế di động ở 390px**, kiểm tra thêm 360px, 768px, 1366px: không có thanh cuộn ngang.
-- **Component:** mỗi phần lặp lại (nút, thẻ, thống kê, trạng thái trống, mục nhật ký, form chọn, thông báo, sheet) có đúng một khối CSS và một hàm trong `js/ui.js`. Thêm giao diện mới thì dùng lại các lớp `.btn`, `.btn--secondary`, `.card`, `.stat`, `.empty`, `.alert`… thay vì viết CSS riêng.
+- **Component:** mỗi phần lặp lại (nút, thẻ, thống kê, trạng thái trống, mục nhật ký, form chọn, thông báo, sheet) có đúng một khối CSS và một hàm trong `js/ui.js` (riêng mục nhật ký `entry()` nằm trong `js/app.js`). Thêm giao diện mới thì dùng lại các lớp `.btn`, `.btn--secondary`, `.card`, `.stat`, `.empty`, `.alert`… thay vì viết CSS riêng.
+- **Không dùng `style="…"`** trong HTML hay trong chuỗi HTML của JS: CSP chặn style nội tuyến. Khoảng cách lẻ dùng class tiện ích (`.mt-8`, `.mb-16`…, cuối `css/styles.css`); giá trị tính lúc chạy thì gán qua `el.style.… = …` (như `UI.sizeCharts()`).
 
 ## Bảo mật và hiệu năng
 
 - HTTPS tự bật trên Netlify/Vercel; `Strict-Transport-Security` buộc trình duyệt luôn dùng HTTPS.
-- `Content-Security-Policy` chỉ cho chạy script của chính site (không script inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
-- Không cookie, không analytics, không gửi dữ liệu ra ngoài; ghi chú người dùng luôn được escape trước khi hiển thị.
+- `Content-Security-Policy` chỉ cho chạy script và CSS của chính site (không script/style inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
+- Không cookie, không analytics, không gửi dữ liệu ra ngoài: mọi tài nguyên (kể cả font) đều nằm trên cùng tên miền, CSP chỉ cho phép `'self'`; ghi chú người dùng luôn được escape trước khi hiển thị.
 - Script `defer`, CSS/JS có `?v=<hash nội dung>` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
+- Ảnh: icon PNG đã nén (2–7 KB), ảnh chia sẻ `og-image.jpg` 1200×630 (~45 KB), mọi ảnh khai báo kích thước để không xô lệch bố cục.
+- Xuất file: trên máy tính, file PNG/PDF/JSON được tải xuống bình thường. Trên iPhone/iPad (nơi tải blob không ổn định, nhất là khi cài thành app) file đi qua bảng chia sẻ của hệ thống (“Lưu vào Tệp”, AirDrop…); nếu hệ thống đòi một lần chạm mới, app hiện nút “Lưu file” để thử lại.
 
 ### Version tài nguyên và header
 
@@ -102,15 +106,14 @@ qr/                     File QR và poster
 3. Sinh `_headers` (Netlify, Cloudflare Pages) và `vercel.json` từ `tools/headers.json`. `netlify.toml` chỉ còn phần build: Netlify đọc cả `_headers`, khai báo ở cả hai nơi sẽ gửi header hai lần. Muốn đổi CSP hay cache rule: sửa `tools/headers.json` rồi chạy lại `npm run sync`. `tools/serve.mjs` đọc trực tiếp file này nên chạy local cũng cùng header.
 
 Lệnh chạy lại nhiều lần cho cùng kết quả; `npm run sync:check` không ghi gì, thoát mã 1 nếu còn file lệch.
-- Ảnh: icon PNG đã nén (2–7 KB), ảnh chia sẻ `og-image.jpg` 1200×630 (~45 KB), mọi ảnh khai báo kích thước để không xô lệch bố cục.
 
 ## Chỉnh sửa nội dung và giao diện
 
 - **Câu hỏi check-in, cảm xúc, hoàn cảnh, gợi ý hoạt động thay thế, câu hỏi phản tư:** sửa các mảng `APPS`, `CONTEXTS`, `FEELINGS`, `CHOICES`, `ALTERNATIVES`, `REFLECTIONS` ở đầu `js/store.js`. Giữ nguyên giá trị `v` của mục đã có để dữ liệu cũ vẫn khớp; chỉ đổi `l` (nhãn hiển thị).
 - **Văn bản trang (tiêu đề, quy tắc, mô tả):** sửa trực tiếp trong `index.html`.
 - **Màu:** biến `--blue`, `--deep`, `--ice`, `--soft`, `--slate` trong `css/styles.css`; màu của file xuất nằm ở hằng `C` trong `js/export.js`.
-- **Font:** đường dẫn Google Fonts trong `index.html`, biến `--font` (CSS) và `FAMILY` (js/export.js).
-- **Thời lượng thử thách:** `DAY_MS` trong `js/store.js`.
+- **Font:** khối `@font-face` đầu `css/styles.css` (file trong `fonts/`), thẻ `preload` trong `index.html`, danh sách `SHELL` trong `sw.js`, biến `--font` (CSS) và `FAMILY` (js/export.js). File font được cache 1 năm (`immutable`): khi thay font, hãy đặt tên file mới.
+- **Thời lượng thử thách:** `DAY_MS` trong `js/store.js` quyết định thời điểm kết thúc và thanh tiến trình. Các câu chữ “24 giờ” (trong `index.html`, `js/app.js`, `js/export.js`) và mốc “giờ thứ … / 24” trên trang Hành trình là chữ cố định: đổi `DAY_MS` thì phải sửa cả những chỗ này. Giới hạn hẹn trước tối đa 7 ngày là `MAX_SCHEDULE_MS` trong `js/app.js`, không phụ thuộc `DAY_MS`.
 - Sau khi sửa file, chạy `npm run sync` để cập nhật `?v=` và `CACHE` (không sửa tay) để người dùng cũ nhận bản mới.
 
 ## Dữ liệu
