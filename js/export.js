@@ -465,5 +465,6 @@
         } catch (e) { return 'failed'; }
     }
 
-    OT.exporter = { summaryPNG, journalPDF, journalJSON, deliver, buildPDF };
+    // wrap / ellipsize / clampLines are exported for the unit tests (they only need a measureText())
+    OT.exporter = { summaryPNG, journalPDF, journalJSON, deliver, buildPDF, wrap, ellipsize, clampLines };
 })();
