@@ -1,18 +1,17 @@
 {
-    "$comment": "Single source for HTTP headers. `npm run sync` writes _headers (Netlify, Cloudflare Pages) and vercel.json from this file; tools/serve.mjs reads it directly.",
+    "$comment": "Single source for HTTP headers. The Google hosts in the CSP and same-origin-allow-popups are for the optional sign-in (js/account.js: Firebase Auth popup + Firestore REST). `npm run sync` writes _headers (Netlify, Cloudflare Pages) and vercel.json from this file; tools/serve.mjs reads it directly.",
     "security": {
-        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://www.googleapis.com; frame-src https://*.firebaseapp.com https://*.web.app https://accounts.google.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
-        "Cross-Origin-Opener-Policy": "same-origin"
+        "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
     },
     "cache": [
         { "path": "/css/*", "value": "public, max-age=31536000, immutable" },
         { "path": "/js/*", "value": "public, max-age=31536000, immutable" },
-        { "path": "/fonts/*", "value": "public, max-age=31536000, immutable" },
         { "path": "/icons/*", "value": "public, max-age=604800" },
         { "path": "/og-image.jpg", "value": "public, max-age=604800" },
         { "path": "/sw.js", "value": "no-cache" },

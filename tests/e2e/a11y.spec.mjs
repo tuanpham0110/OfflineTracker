@@ -23,6 +23,8 @@ const pages = [
     ['check-in dialog with errors', '#journey', activeState(), async (page) => { await page.locator('[data-action="open-checkin"]:visible').first().click(); await page.locator('#ci-submit').click(); }],
     ['confirm dialog', '#log', activeState({ checkins: entries() }), async (page) => page.locator('#timeline-list [data-del="a1"]').click()],
     ['storage warning', '#welcome', '{broken'],
+    ['history', '#history', { ...doneState({ checkins: entries() }), history: [{ ...doneState({ startAt: Date.now() - 5 * 24 * H, checkins: entries() }), challenge: { ...doneState().challenge, id: 'old', startAt: Date.now() - 5 * 24 * H, endAt: Date.now() - 4 * 24 * H } }] }],
+    ['history dialog', '#history', { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' }, history: [{ ...doneState({ checkins: entries(), reflection: { q1: 'Câu trả lời', q2: '', q3: '', q4: '' } }) }] }, async (page) => page.locator('[data-hist]').first().click()],
 ];
 
 for (const [name, hash, data, act] of pages) {

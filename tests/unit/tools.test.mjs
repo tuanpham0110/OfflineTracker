@@ -144,7 +144,7 @@ describe('tools/serve.mjs', () => {
     });
     test('content types', async () => {
         assert.match((await get('/js/app.js')).headers['content-type'], /text\/javascript/);
-        assert.equal((await get('/fonts/open-sans-latin-wght.woff2')).headers['content-type'], 'font/woff2');
+        assert.equal((await get('/icons/icon-192.png')).headers['content-type'], 'image/png');
         assert.match((await get('/manifest.webmanifest')).headers['content-type'], /manifest\+json/);
     });
     test('never serves files outside the site or dot files', async () => {

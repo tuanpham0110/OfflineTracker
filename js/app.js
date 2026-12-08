@@ -31,13 +31,15 @@
         const ok = OT.save(state);
         storageFailed = !ok;
         updateBanner();
+        document.dispatchEvent(new CustomEvent('ot:saved')); // js/account.js sends it to the account
         return ok;
     }
     updateBanner();
 
     // ---------- navigation: pages, breadcrumb, drawer ----------
-    const PAGES = ['welcome', 'journey', 'log', 'summary'];
-    const PAGE_NAME = { welcome: 'Bắt đầu', journey: 'Hành trình 24 giờ', log: 'Nhật ký trải nghiệm', summary: 'Tổng kết 24 giờ' };
+    const PAGES = ['welcome', 'journey', 'log', 'summary', 'history'];
+    const STEPS = 4; // the first four pages are the numbered steps; history stands apart
+    const PAGE_NAME = { welcome: 'Bắt đầu', journey: 'Hành trình 24 giờ', log: 'Nhật ký trải nghiệm', summary: 'Tổng kết 24 giờ', history: 'Lịch sử hành trình' };
     let current = null;
 
     function route() {
@@ -72,7 +74,8 @@
         // breadcrumb + step meter
         const idx = PAGES.indexOf(p);
         $('#crumb-current').textContent = PAGE_NAME[p];
-        $('#step-label').textContent = `Bước ${idx + 1}/4`;
+        $('.stepmeter').hidden = idx >= STEPS;
+        $('#step-label').textContent = `Bước ${idx + 1}/${STEPS}`;
         $$('.stepmeter__bars i').forEach((b, i) => b.classList.toggle('on', i <= idx));
         document.title = p === 'welcome' ? 'OFFLINE TRACKER – 24 giờ không mạng xã hội | Tạp chí OFFLINE' : `${PAGE_NAME[p]} · OFFLINE TRACKER`;
         if (p === 'summary' && status() === 'done' && !state.challenge.summarySeen) { state.challenge.summarySeen = true; persist(); }
@@ -120,7 +123,7 @@
         if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
     menuBtn.addEventListener('click', openDrawer);
-    drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a')) closeDrawer(); });
+    drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a, [data-action]')) closeDrawer(); });
     document.addEventListener('keydown', (e) => {
         if (!drawer.classList.contains('is-open')) return;
         if (e.key === 'Escape') { closeDrawer(); return; }
@@ -142,7 +145,7 @@
         s += '<g class="dial__sweep"><line x1="200" y1="200" x2="200" y2="30" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="30" r="7" fill="#2563EB"/></g><circle cx="200" cy="200" r="118" fill="#FFFFFF"/>';
         ['0', '6', '12', '18'].forEach((t, i) => {
             const a = (i / 4) * Math.PI * 2 - Math.PI / 2;
-            s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="Open Sans, sans-serif">${t}</text>`;
+            s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif">${t}</text>`;
         });
         svg.innerHTML = s;
 
@@ -424,8 +427,102 @@
     });
     $('#reflect-form').addEventListener('submit', (e) => e.preventDefault());
 
+    // ---------- 05 history ----------
+    // One line of figures for a journey (current or past).
+    function journeyFacts(j) {
+        const c = j.challenge, s = OT.stats(j.checkins);
+        return { c, s, end: OT.endOf(c), dur: OT.endOf(c) - c.startAt, early: OT.endedEarly(c) };
+    }
+    function histCard(j, opts) {
+        const { c, s, dur, early } = journeyFacts(j);
+        const badge = opts.badge || (early ? 'Kết thúc sớm' : 'Hoàn thành 24 giờ');
+        const platforms = c.platforms.map((p) => OT.label(OT.PLATFORMS, p)).join(', ') || '—';
+        const inner = `
+            <span class="hist__top"><span class="hist__date">${esc(fmt.dayLabel(c.startAt))}, ${esc(String(new Date(c.startAt).getFullYear()))}</span><span class="tag ${opts.current ? 'tag--solid' : ''}">${esc(badge)}</span></span>
+            <span class="hist__when">${esc(fmt.dateTime(c.startAt))} → ${esc(opts.status === 'scheduled' ? '…' : fmt.dateTime(OT.endOf(c)))}</span>
+            <span class="hist__nums">
+                <span><b>${esc(opts.status === 'scheduled' ? '—' : fmt.duration(opts.status === 'active' ? now() - c.startAt : dur))}</b>thời gian</span>
+                <span><b>${s.total}</b>check-in</span>
+                <span><b>${s.notOpened}</b>lần không mở</span>
+            </span>
+            <span class="hist__meta">Tạm dừng: ${esc(platforms)}</span>`;
+        return opts.href
+            ? `<li><a class="card hist" href="${opts.href}">${inner}</a></li>`
+            : `<li><button class="card hist" type="button" data-hist="${esc(c.id)}"><span class="sr-only">Xem hành trình </span>${inner}</button></li>`;
+    }
+    function renderHistory() {
+        const st = status(), hist = state.history;
+        const all = (st === 'done' ? [state] : []).concat(hist);
+        const box = $('#history-list');
+        if (!all.length) {
+            $('#history-stats').innerHTML = '';
+        } else {
+            let total = 0, ci = 0, notOpened = 0;
+            all.forEach((j) => { const f = journeyFacts(j); total += f.dur; ci += f.s.total; notOpened += f.s.notOpened; });
+            $('#history-stats').innerHTML = `<div class="stats stats--4">
+                ${UI.stat(all.length, 'Hành trình đã hoàn thành', { primary: true })}
+                ${UI.stat(fmt.duration(total), 'Tổng thời gian tạm rời mạng xã hội', { text: true })}
+                ${UI.stat(ci, 'Tổng số lần check-in')}
+                ${UI.stat(ci ? Math.round((notOpened / ci) * 100) + '%' : '—', 'Tỉ lệ lựa chọn không mở ứng dụng')}
+            </div>`;
+        }
+        let items = '';
+        if (st !== 'none') {
+            const badge = st === 'active' ? 'Đang diễn ra' : st === 'scheduled' ? 'Đã hẹn giờ' : 'Gần nhất';
+            items += histCard(state, { current: true, badge, status: st, href: st === 'done' ? '#summary' : '#journey' });
+        }
+        items += hist.map((j) => histCard(j, {})).join('');
+        box.innerHTML = items
+            ? `<ul class="hists">${items}</ul>`
+            : UI.empty({ icon: 'history', title: 'Chưa có hành trình nào.', text: 'Khi bạn hoàn thành một hành trình 24 giờ, nó sẽ xuất hiện ở đây.', action: `<a class="btn" href="#welcome" data-section="setup">Bắt đầu thử thách</a>` });
+    }
+
+    let histId = null;
+    function openHistory(id) {
+        const j = state.history.find((h) => h.challenge.id === id);
+        if (!j) { renderAll(); return; }
+        histId = id;
+        const { c, s, end, dur, early } = journeyFacts(j);
+        $('#hs-title').textContent = `Hành trình ${fmt.date(c.startAt)}`;
+        $('#hs-sub').textContent = `${fmt.dateTime(c.startAt)} → ${fmt.dateTime(end)} · ${early ? 'Kết thúc sớm' : 'Hoàn thành 24 giờ'}`;
+        const refl = OT.REFLECTIONS.map((q, i) => ({ q, a: (j.reflection['q' + (i + 1)] || '').trim() })).filter((r) => r.a);
+        const list = j.checkins.slice().sort((a, b) => a.ts - b.ts);
+        $('#hs-body').innerHTML =
+            `<div class="facts facts--2">` +
+            UI.fact('Tổng thời gian', fmt.duration(dur), true) +
+            UI.fact('Nền tảng nhắc đến nhiều nhất', fmt.list(s.topApp.labels), true) +
+            UI.fact('Số lần check-in', s.total) +
+            UI.fact('Lần không mở ứng dụng', s.notOpened) +
+            `</div>` +
+            `<h3 class="t-h3 mt-20 mb-8">Tự phản tư</h3>` +
+            (refl.length ? `<dl class="detail">${refl.map((r) => `<div><dt>${esc(r.q)}</dt><dd>${esc(r.a)}</dd></div>`).join('')}</dl>` : `<p class="t-small t-muted">Bạn chưa viết phần tự phản tư cho hành trình này.</p>`) +
+            `<h3 class="t-h3 mt-20 mb-8">Các lần check-in</h3>` +
+            (list.length ? `<ul class="entries">${list.map((e) => `<li class="entry entry--ro">
+                <div class="entry__time">${fmt.time(e.ts)}<small>${fmt.date(e.ts).slice(0, 5)}</small></div>
+                <div><span class="entry__choice">${esc(OT.label(OT.CHOICES, e.choice))}</span>
+                <span class="tags"><span class="tag tag--solid">${esc(OT.label(OT.APPS, e.app))}</span><span class="tag">${esc(OT.label(OT.CONTEXTS, e.context))}</span><span class="tag">${esc(OT.label(OT.FEELINGS, e.feeling))}</span></span>
+                ${e.note ? `<span class="entry__note">${esc(e.note)}</span>` : ''}</div></li>`).join('')}</ul>` : `<p class="t-small t-muted">Không có check-in nào.</p>`);
+        UI.openDialog($('#dlg-history'));
+        $('#hs-body').scrollTop = 0;
+    }
+    $('#hs-pdf').addEventListener('click', (e) => exportPast('pdf', e.currentTarget));
+    $('#hs-json').addEventListener('click', (e) => exportPast('json', e.currentTarget));
+    $('#hs-delete').addEventListener('click', async () => {
+        const id = histId;
+        await UI.closeDialog($('#dlg-history'));
+        const j = state.history.find((h) => h.challenge.id === id); if (!j) return;
+        if (!await UI.confirm('Xóa hành trình này khỏi lịch sử?', `Hành trình bắt đầu lúc ${fmt.dateTime(j.challenge.startAt)}, cùng các check-in và phần tự phản tư, sẽ bị xóa khỏi thiết bị này.`, 'Xóa')) return;
+        const idx = state.history.indexOf(j);
+        if (idx < 0) return;
+        OT.forget(state, id); persist(); renderAll();
+        UI.toast('Đã xóa một hành trình khỏi lịch sử.', { action: { label: 'Hoàn tác', run: () => {
+            if (!state.history.some((h) => h.challenge.id === id)) { state.history.splice(Math.min(idx, state.history.length), 0, j); persist(); renderAll(); }
+            UI.toast('Đã khôi phục hành trình.');
+        } } });
+    });
+
     function renderAll() {
-        renderWelcome(); renderJourney(); renderLog(); renderSummary();
+        renderWelcome(); renderJourney(); renderLog(); renderSummary(); renderHistory();
         document.body.classList.toggle('has-fab', current === 'journey' && status() === 'active');
         tick();
     }
@@ -468,7 +565,7 @@
         e.preventDefault();
         const v = validateSetup(true);
         if (!v.ok) return;
-        state = OT.blank();
+        state = OT.archive(state, now()); // keeps history (there is no current journey here)
         state.challenge = {
             id: OT.uid(), platforms: v.platforms, hardest: v.hardest,
             hardestOther: v.hardest === 'other' ? $('#hardest-other').value.trim().slice(0, 120) : '',
@@ -697,6 +794,20 @@
             UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
         } finally { busy = false; UI.setLoading(btn, false); }
     }
+    async function exportPast(kind, btn) {
+        const j = state.history.find((h) => h.challenge.id === histId);
+        if (busy || !j) return;
+        busy = true;
+        UI.setLoading(btn, true, kind === 'pdf' ? 'Đang tạo...' : 'Đang chuẩn bị...');
+        const stamp = fmt.dayKey(j.challenge.startAt);
+        try {
+            if (kind === 'pdf') await saveFile(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(j), 'nhật ký PDF');
+            else await saveFile(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(j), 'dữ liệu JSON');
+        } catch (err) {
+            console.error(err);
+            UI.toast('Không tạo được file. Hãy thử lại.', { type: 'error' });
+        } finally { busy = false; UI.setLoading(btn, false); }
+    }
     // Hands a file to the browser and tells the user what actually happened.
     async function saveFile(filename, blob, what) {
         const res = await OT.exporter.deliver(filename, blob);
@@ -719,7 +830,7 @@
 
     // ---------- global click handling ----------
     document.addEventListener('click', async (e) => {
-        const t = e.target.closest('[data-skip],[data-action],[data-section],[data-view],[data-edit],[data-del]');
+        const t = e.target.closest('[data-skip],[data-action],[data-section],[data-view],[data-edit],[data-del],[data-hist]');
         if (!t) return;
         if (t.hasAttribute('data-skip')) { e.preventDefault(); focusMain(); return; }
         if (t.dataset.section) {
@@ -728,6 +839,7 @@
             go(PAGES.includes(page) ? page : current, t.dataset.section);
             return;
         }
+        if (t.dataset.hist) return openHistory(t.dataset.hist);
         if (t.dataset.view) return openDetail(t.dataset.view);
         if (t.dataset.edit) return openCheckin(t.dataset.edit);
         if (t.dataset.del) return removeEntry(t.dataset.del);
@@ -747,12 +859,21 @@
             if (status() !== 'active' || state.challenge.id !== cid) { renderAll(); return; }
             state.challenge.endedAt = now(); state.challenge.summarySeen = true; persist(); go('summary');
         } else if (a === 'new-journey') {
-            if (!await UI.confirm('Bắt đầu hành trình mới?', 'Hành trình hiện tại, các check-in và phần tự phản tư trên thiết bị này sẽ bị xóa. Nếu muốn giữ lại, hãy tải nhật ký PDF trước.', 'Xóa và bắt đầu lại')) return;
-            state = OT.blank(); persist(); lastStatus = null; resetSetupForm();
-            go('welcome', 'setup'); UI.toast('Sẵn sàng cho một hành trình mới.');
+            const st0 = status();
+            const text = st0 === 'active' ? 'Hành trình đang diễn ra sẽ kết thúc ngay bây giờ. Nó được cất vào Lịch sử cùng các check-in và phần tự phản tư.'
+                : st0 === 'scheduled' ? 'Lịch hẹn hiện tại sẽ bị hủy (hành trình chưa bắt đầu nên không có gì để lưu vào Lịch sử).'
+                    : 'Hành trình vừa rồi được cất vào Lịch sử cùng các check-in và phần tự phản tư. Bạn có thể xem lại bất cứ lúc nào.';
+            if (!await UI.confirm('Bắt đầu hành trình mới?', text, 'Bắt đầu hành trình mới')) return;
+            flushReflection();
+            state = OT.archive(state, now()); persist(); lastStatus = null; resetSetupForm();
+            go('welcome', 'setup'); UI.toast(st0 === 'scheduled' ? 'Sẵn sàng cho một hành trình mới.' : 'Đã lưu hành trình vào Lịch sử. Sẵn sàng cho hành trình mới.');
         } else if (a === 'wipe') {
-            if (!await UI.confirm('Xóa toàn bộ dữ liệu?', 'Mọi hành trình, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
+            const synced = document.documentElement.classList.contains('signed-in');
+            if (!await UI.confirm('Xóa toàn bộ dữ liệu?', synced
+                ? 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư sẽ bị xóa vĩnh viễn, cả trên thiết bị này lẫn trên tài khoản của bạn. Không thể hoàn tác.'
+                : 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
             OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm(); updateBanner();
+            document.dispatchEvent(new CustomEvent('ot:saved')); // also empties the account copy
             go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
         } else if (a === 'download-backup') {
             const raw = OT.backup();
@@ -772,6 +893,8 @@
     }
 
     window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { reloadState(); lastStatus = null; renderAll(); } });
+    // js/account.js replaced the data (signed in, newer copy from another device, signed out)
+    document.addEventListener('ot:external', () => { reloadState(); lastStatus = null; renderAll(); });
 
     function reveal() {
         const els = $$('.reveal');

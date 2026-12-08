@@ -1,7 +1,7 @@
 # OFFLINE TRACKER – 24 HOURS, YOUR STORY.
 
 Website đồng hành cùng thử thách 24 giờ tạm rời mạng xã hội của tạp chí OFFLINE.
-Không tài khoản, không máy chủ, không thu thập dữ liệu: mọi ghi nhận nằm trong trình duyệt của người dùng.
+Mặc định không tài khoản, không máy chủ, không thu thập dữ liệu: mọi ghi nhận nằm trong trình duyệt của người dùng. Có thể bật **đăng nhập (Firebase)** để người dùng đồng bộ nhật ký giữa các thiết bị — xem mục *Đăng nhập và đồng bộ*.
 
 ## Chạy trên máy tính
 
@@ -34,6 +34,29 @@ HTTPS là bắt buộc để service worker (dùng offline) hoạt động — c
 
 **Deploy ở thư mục con** (vd. GitHub Pages dạng `https://user.github.io/ten-repo/`): app (`index.html`, `sw.js`, manifest) dùng đường dẫn tương đối nên vẫn chạy. Riêng `404.html` cố ý dùng đường dẫn tuyệt đối (`/css/...`, `/`) vì host trả trang này ở mọi độ sâu URL (`/a/b/c`), nơi đường dẫn tương đối sẽ trỏ sai. Khi deploy ở thư mục con, thêm tiền tố `/ten-repo` vào mọi đường dẫn bắt đầu bằng `/` trong `404.html` (icon, CSS, logo và hai nút) rồi chạy `npm run sync`.
 
+## Đăng nhập và đồng bộ (Firebase, không bắt buộc)
+
+Khi `js/firebase-config.js` để `null` (mặc định), web không hiện nút đăng nhập và chạy như cũ. Để bật:
+
+1. Vào https://console.firebase.google.com → **Add project** (Google Analytics: không cần).
+2. **Build → Authentication → Get started → Sign-in method**: bật **Google** và **Email/Password**.
+3. **Authentication → Settings → Authorized domains**: thêm tên miền đã deploy (vd. `ten-ban-chon.netlify.app`). `localhost` có sẵn.
+4. **Build → Firestore Database → Create database** (chế độ *production*, chọn vùng `asia-southeast1`). Tab **Rules**: dán nội dung file `firestore.rules` → **Publish**.
+5. **Project settings (bánh răng) → Your apps → Web (`</>`)** → đặt tên → copy object `firebaseConfig` vào `js/firebase-config.js`:
+   ```js
+   window.OT_FIREBASE = { apiKey: '…', authDomain: 'ten-project.firebaseapp.com', projectId: 'ten-project', appId: '…' };
+   ```
+6. `npm run sync` rồi deploy lại.
+
+Cách hoạt động (`js/account.js`):
+
+- Nhật ký vẫn lưu trong localStorage như cũ; tài khoản giữ một bản sao ở Firestore `users/{uid}` (`data`: chuỗi JSON, `updatedAt`). Đọc/ghi qua REST API của Firestore; chỉ SDK Firebase Auth (tự host trong `js/vendor/`) được tải, và chỉ khi đã cấu hình.
+- **Đăng nhập** gộp dữ liệu trên máy với tài khoản (`OT.merge()` trong `js/store.js`): bên sửa sau giữ hành trình hiện tại, lịch sử là hợp của hai bên. Dữ liệu trên máy được đánh dấu thuộc tài khoản nào (`offline-tracker:v1:owner`), nên không bao giờ gộp nhầm dữ liệu của người khác.
+- Mỗi thay đổi được gửi lên sau ~1 giây; bản trên tài khoản được đọc lại khi mở lại tab, mỗi phút và khi có mạng trở lại. Mất mạng thì thay đổi vẫn nằm trên máy và được gửi lại sau.
+- **Đăng xuất** xóa nhật ký khỏi thiết bị (vẫn còn trên tài khoản). **Xóa toàn bộ dữ liệu** khi đang đăng nhập xóa cả bản trên tài khoản.
+- CSP trong `tools/headers.json` cho phép thêm các tên miền Google cần cho đăng nhập (`apis.google.com`, `*.firebaseapp.com`, `identitytoolkit`/`securetoken`/`firestore.googleapis.com`, ảnh đại diện `*.googleusercontent.com`); `Cross-Origin-Opener-Policy` là `same-origin-allow-popups` để cửa sổ đăng nhập Google hoạt động. Nếu dùng `authDomain` riêng (không phải `*.firebaseapp.com`), thêm nó vào `frame-src`.
+- Kiểm thử: `tests/e2e/account.spec.mjs` thay Firebase bằng bản giả (module Auth giả + Firestore trong bộ nhớ), không cần project thật.
+
 ## Sau khi deploy: gắn tên miền thật (SEO)
 
 ```bash
@@ -63,15 +86,17 @@ Script từ chối URL không hợp lệ, không phải `https://`, trỏ tới 
 ## Cấu trúc
 
 ```
-index.html              4 trang: #welcome, #journey, #log, #summary (+ menu, breadcrumb, tab bar)
+index.html              4 bước: #welcome, #journey, #log, #summary + trang #history (+ menu, breadcrumb, tab bar)
 css/styles.css          Design system: token → component → trang (xem mục lục đầu file)
 js/store.js             Danh sách lựa chọn, lưu trữ localStorage, tính thống kê
 js/ui.js                Component dùng chung: icon, stat, fact, empty, state, bars, cols,
                         choiceGroup, errorSummary, setLoading, toast, dialog, confirm
 js/export.js            Định dạng ngày giờ, xuất ảnh PNG, PDF (tự dựng, không thư viện), JSON
-js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư
-fonts/                  Open Sans (woff2 latin + vietnamese) và giấy phép OFL
-sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng (kể cả font, ngay từ lần đầu)
+js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư, lịch sử
+js/account.js           Đăng nhập Firebase + đồng bộ Firestore (chỉ chạy khi js/firebase-config.js có cấu hình)
+js/vendor/              Firebase Auth SDK tự host
+firestore.rules         Luật bảo mật Firestore: mỗi người chỉ đọc/ghi nhật ký của mình
+sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng, ngay từ lần đầu
 404.html, robots.txt, og-image.jpg     SEO
 netlify.toml, vercel.json, _headers    HTTPS, header bảo mật (CSP, HSTS…), cache — SINH TỰ ĐỘNG, đừng sửa tay
 tools/                  headers.json (nguồn duy nhất của header), sync.mjs (version + sinh file header),
@@ -82,8 +107,8 @@ tests/                  Kiểm thử: unit/ (node:test), e2e/ (Playwright + axe)
 
 ## Chuẩn giao diện
 
-- **Font:** Open Sans tự host trong `fonts/` (variable font, trục độ đậm 400–800, subset `latin` + `vietnamese`, khoảng 64KB, giấy phép SIL OFL 1.1 trong `fonts/OFL.txt`), `font-display: swap`, 1 họ chữ, thang cỡ cố định `--fs-xs … --fs-3xl`. Không tải gì từ máy chủ bên thứ ba.
-- **Màu:** chỉ 6 mã trong brief, khai báo ở `:root`. Riêng viền ô nhập và chip dùng `--control` (màu `--deep` ở độ đậm 60%) để đạt tương phản 3:1 theo WCAG 1.4.11.
+- **Font:** font hệ thống giống Facebook: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif` (Windows: Segoe UI, Mac/iPhone: San Francisco, Android: Roboto; cả ba đủ dấu tiếng Việt). Không phải tải font nào. Thang cỡ cố định `--fs-xs … --fs-3xl`.
+- **Màu:** 6 mã trong brief, cộng nền xám kiểu Facebook (`--bg` #F0F2F5, `--fill`, `--hair`) và gradient `--grad`/`--grad-deep` (chữ `--soft` trên `--grad-deep` vẫn đạt 4.5:1), khai báo ở `:root`. Thẻ trắng dùng bóng `--shadow-sm` thay cho viền. Riêng viền ô nhập và chip dùng `--control` (màu `--deep` ở độ đậm 60%) để đạt tương phản 3:1 theo WCAG 1.4.11.
 - **Khoảng cách:** lưới 4px (`--s1 … --s16`), vùng chạm tối thiểu 44–48px.
 - **Thiết kế di động ở 390px**, kiểm tra thêm 360px, 768px, 1366px: không có thanh cuộn ngang.
 - **Component:** mỗi phần lặp lại (nút, thẻ, thống kê, trạng thái trống, mục nhật ký, form chọn, thông báo, sheet) có đúng một khối CSS và một hàm trong `js/ui.js` (riêng mục nhật ký `entry()` nằm trong `js/app.js`). Thêm giao diện mới thì dùng lại các lớp `.btn`, `.btn--secondary`, `.card`, `.stat`, `.empty`, `.alert`… thay vì viết CSS riêng.
@@ -93,7 +118,7 @@ tests/                  Kiểm thử: unit/ (node:test), e2e/ (Playwright + axe)
 
 - HTTPS tự bật trên Netlify/Vercel; `Strict-Transport-Security` buộc trình duyệt luôn dùng HTTPS.
 - `Content-Security-Policy` chỉ cho chạy script và CSS của chính site (không script/style inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
-- Không cookie, không analytics, không gửi dữ liệu ra ngoài: mọi tài nguyên (kể cả font) đều nằm trên cùng tên miền, CSP chỉ cho phép `'self'`; ghi chú người dùng luôn được escape trước khi hiển thị.
+- Không cookie, không analytics: mọi tài nguyên (kể cả Firebase SDK) đều nằm trên cùng tên miền, chữ dùng font có sẵn của hệ thống. Dữ liệu chỉ rời trình duyệt khi người dùng tự đăng nhập (gửi tới Firebase của chính site); ghi chú người dùng luôn được escape trước khi hiển thị.
 - Script `defer`, CSS/JS có `?v=<hash nội dung>` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
 - Ảnh: icon PNG đã nén (2–7 KB), ảnh chia sẻ `og-image.jpg` 1200×630 (~45 KB), mọi ảnh khai báo kích thước để không xô lệch bố cục.
 - Xuất file: trên máy tính, file PNG/PDF/JSON được tải xuống bình thường. Trên iPhone/iPad (nơi tải blob không ổn định, nhất là khi cài thành app) file đi qua bảng chia sẻ của hệ thống (“Lưu vào Tệp”, AirDrop…); nếu hệ thống đòi một lần chạm mới, app hiện nút “Lưu file” để thử lại.
@@ -128,16 +153,17 @@ npm run test:all     # sync:check + cả hai
 - **Câu hỏi check-in, cảm xúc, hoàn cảnh, gợi ý hoạt động thay thế, câu hỏi phản tư:** sửa các mảng `APPS`, `CONTEXTS`, `FEELINGS`, `CHOICES`, `ALTERNATIVES`, `REFLECTIONS` ở đầu `js/store.js`. Giữ nguyên giá trị `v` của mục đã có để dữ liệu cũ vẫn khớp; chỉ đổi `l` (nhãn hiển thị).
 - **Văn bản trang (tiêu đề, quy tắc, mô tả):** sửa trực tiếp trong `index.html`.
 - **Màu:** biến `--blue`, `--deep`, `--ice`, `--soft`, `--slate` trong `css/styles.css`; màu của file xuất nằm ở hằng `C` trong `js/export.js`.
-- **Font:** khối `@font-face` đầu `css/styles.css` (file trong `fonts/`), thẻ `preload` trong `index.html`, danh sách `SHELL` trong `sw.js`, biến `--font` (CSS) và `FAMILY` (js/export.js). File font được cache 1 năm (`immutable`): khi thay font, hãy đặt tên file mới.
+- **Font:** biến `--font` (CSS) và `FAMILY` (js/export.js, dùng cho ảnh PNG/PDF) phải giống nhau.
 - **Thời lượng thử thách:** `DAY_MS` trong `js/store.js` quyết định thời điểm kết thúc và thanh tiến trình. Các câu chữ “24 giờ” (trong `index.html`, `js/app.js`, `js/export.js`) và mốc “giờ thứ … / 24” trên trang Hành trình là chữ cố định: đổi `DAY_MS` thì phải sửa cả những chỗ này. Giới hạn hẹn trước tối đa 7 ngày là `MAX_SCHEDULE_MS` trong `js/app.js`, không phụ thuộc `DAY_MS`.
 - Sau khi sửa file, chạy `npm run sync` để cập nhật `?v=` và `CACHE` (không sửa tay) để người dùng cũ nhận bản mới.
 
 ## Dữ liệu
 
-- Khóa localStorage: `offline-tracker:v1`. Gồm `challenge` (startAt/endAt dạng timestamp), `checkins` (mỗi bản ghi có `id` UUID và `ts` riêng), `reflection`.
+- Khóa localStorage: `offline-tracker:v1`. Gồm `challenge` (startAt/endAt dạng timestamp), `checkins` (mỗi bản ghi có `id` UUID và `ts` riêng), `reflection` và `history`.
+- **Lịch sử:** khi bấm "Bắt đầu hành trình mới", hành trình hiện tại (kèm check-in và phản tư) được chuyển vào `history` bằng `OT.archive()` thay vì bị xóa. Hành trình đang chạy được đóng tại thời điểm đó (tính là kết thúc sớm); hành trình mới hẹn giờ, chưa bắt đầu thì bị bỏ. Giữ tối đa `HISTORY_MAX` (100) hành trình, mới nhất trước. Trang `#history` cho xem lại, tải PDF/JSON hoặc xóa từng hành trình. "Tải dữ liệu (JSON)" xuất cả lịch sử. Dữ liệu cũ không có `history` vẫn đọc được.
 - Đồng hồ luôn tính từ timestamp đã lưu, nên tải lại trang, đóng trình duyệt hay khóa máy đều không làm lệch giờ.
 - Nếu dữ liệu đã lưu bị hỏng (JSON không đọc được), app **không ghi đè**: bản gốc được chép sang khóa `offline-tracker:v1:corrupt:<timestamp>`, banner báo cho người dùng và có nút tải bản gốc về. Nếu không chép được (bộ nhớ đầy), app tạm ngừng lưu cho tới khi người dùng xóa dữ liệu. "Xóa toàn bộ dữ liệu" xóa cả các bản sao lưu này.
 - Giá trị lựa chọn (`app`, `context`, `feeling`, `choice`, `hardest`) được đối chiếu với danh sách trong `js/store.js` khi đọc; giá trị lạ được thay bằng mặc định.
 - Giờ của check-in chỉ sửa được trong khoảng của hành trình (từ lúc bắt đầu tới lúc kết thúc, hoặc tới hiện tại nếu đang diễn ra). Check-in mới không được lưu nếu hành trình đã kết thúc trong lúc form đang mở.
 - Website **không** phát hiện hay xác minh việc mở TikTok/Facebook/Instagram; mọi số liệu do người dùng tự nhập.
-- Không có đồng bộ lên máy chủ. Dữ liệu chỉ tồn tại trên trình duyệt/thiết bị đã ghi; chế độ ẩn danh sẽ xóa khi đóng cửa sổ.
+- Khi chưa đăng nhập (hoặc chưa cấu hình Firebase), không có đồng bộ lên máy chủ: dữ liệu chỉ tồn tại trên trình duyệt/thiết bị đã ghi; chế độ ẩn danh sẽ xóa khi đóng cửa sổ.

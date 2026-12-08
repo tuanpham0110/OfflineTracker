@@ -81,10 +81,33 @@
     let readOnly = false;
 
     function blank() {
-        return { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' } };
+        return { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' }, history: [] };
     }
 
+    // Past journeys kept after "Bắt đầu hành trình mới": newest first, at most HISTORY_MAX.
+    const HISTORY_MAX = 100;
+
     function sanitize(d) {
+        const b = sanitizeJourney(d);
+        if (d && typeof d === 'object' && Array.isArray(d.history)) {
+            const seen = new Set();
+            for (const h of d.history) {
+                if (!h || typeof h !== 'object') continue;
+                const j = sanitizeJourney(h);
+                if (!j.challenge || seen.has(j.challenge.id)) continue;
+                seen.add(j.challenge.id);
+                b.history.push({ challenge: j.challenge, checkins: j.checkins, reflection: j.reflection, archivedAt: Number.isFinite(h.archivedAt) ? h.archivedAt : endOf(j.challenge) });
+                if (b.history.length >= HISTORY_MAX) break;
+            }
+            b.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+        }
+        // when this state was last changed (set by save()); used to sync with an account
+        if (d && typeof d === 'object' && Number.isFinite(d.updatedAt)) b.updatedAt = d.updatedAt;
+        return b;
+    }
+
+    // challenge + checkins + reflection of one journey (the current one, or one in history)
+    function sanitizeJourney(d) {
         const b = blank();
         if (!d || typeof d !== 'object') return b;
         const c = d.challenge;
@@ -155,7 +178,9 @@
         try { return window.localStorage.getItem(corrupted.backupKey); } catch (e) { return null; }
     }
 
-    function save(data) {
+    // keepStamp: data that came from the account keeps its own updatedAt
+    function save(data, keepStamp) {
+        if (!keepStamp || !Number.isFinite(data.updatedAt)) data.updatedAt = Date.now();
         memory = data;
         if (readOnly) return false;
         try {
@@ -194,6 +219,65 @@
 
     // ---- Derived values ----
     function endOf(c) { return c.endedAt ? Math.min(c.endAt, c.endedAt) : c.endAt; }
+
+    // Moves the current journey into history and returns a state ready for a new one.
+    // A journey that never started (still scheduled) is dropped: there is nothing to look back on.
+    // One still running is closed at `now`, as if it had been ended early.
+    function archive(data, now) {
+        const next = blank();
+        next.history = (data.history || []).slice();
+        const e = historyEntry(data, now);
+        if (e && !next.history.some((h) => h.challenge.id === e.challenge.id)) {
+            next.history.unshift(e);
+            tidyHistory(next.history);
+        }
+        return next;
+    }
+    // The history entry for the current journey of `data`, or null if it never started.
+    function historyEntry(data, now) {
+        const c = data.challenge;
+        if (!c || now < c.startAt) return null;
+        const challenge = { ...c, summarySeen: true };
+        if (!challenge.endedAt && now < challenge.endAt) challenge.endedAt = now;
+        return {
+            challenge,
+            checkins: (data.checkins || []).map((x) => ({ ...x })),
+            reflection: { ...blank().reflection, ...(data.reflection || {}) },
+            archivedAt: now,
+        };
+    }
+    function tidyHistory(list) {
+        list.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+        list.length = Math.min(list.length, HISTORY_MAX);
+    }
+
+    // Combines the data on this device with the data in the account, when signing in.
+    // The side changed last gives the current journey; history is the union of both. A current
+    // journey that loses (a different journey started on the other side) goes into history.
+    // Both inputs must be sanitized; neither is changed.
+    function merge(local, remote, now) {
+        const lt = local.updatedAt || 0, rt = remote.updatedAt || 0;
+        const win = rt > lt ? remote : local, lose = win === local ? remote : local;
+        const out = sanitize(JSON.parse(JSON.stringify(win)));
+        const has = (id) => out.history.some((h) => h.challenge.id === id);
+        for (const h of lose.history) if (!has(h.challenge.id)) out.history.push(JSON.parse(JSON.stringify(h)));
+        const lc = lose.challenge;
+        if (lc && !(out.challenge && out.challenge.id === lc.id) && !has(lc.id)) {
+            const e = historyEntry(lose, now);
+            if (e) out.history.push(e);
+        }
+        // the winning side still runs a journey the other side had already archived: it stays current
+        if (out.challenge) out.history = out.history.filter((h) => h.challenge.id !== out.challenge.id);
+        tidyHistory(out.history);
+        out.updatedAt = Math.max(lt, rt);
+        return out;
+    }
+
+    // Removes one past journey from history; returns it (or null).
+    function forget(data, id) {
+        const i = (data.history || []).findIndex((h) => h.challenge.id === id);
+        return i < 0 ? null : data.history.splice(i, 1)[0];
+    }
     // Single definition of "ended early", shared by the summary page, the PNG and the PDF.
     function endedEarly(c) { return !!(c && c.endedAt && c.endedAt < c.endAt); }
 
@@ -238,7 +322,7 @@
 
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
-        label, load, save, wipe, probe, uid, blank, sanitize, endOf, endedEarly, status, stats, backup,
+        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, merge, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },
