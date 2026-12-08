@@ -289,6 +289,45 @@ describe('merge (signing in on a device that already has data)', () => {
         }
     });
 
+    test('check-ins recorded offline reach the journey after the other side moved it into history', () => {
+        const c = challenge({ id: 'J' });
+        const b = st({ challenge: c, checkins: [checkin({ id: 'k1' }), checkin({ id: 'off', ts: 6000, createdAt: 6000 })], updatedAt: 6000 });
+        const a = st({ history: [{ challenge: { ...c, endedAt: 7000, summarySeen: true }, checkins: [checkin({ id: 'k1' })], reflection: { q1: 'A', q2: '', q3: '', q4: '' }, archivedAt: 7000 }], updatedAt: 7000 });
+        for (const m of [OT.merge(a, b, 2 * H), OT.merge(b, a, 2 * H)]) {
+            assert.equal(m.challenge, null, 'archived stays archived');
+            assert.equal(m.history.length, 1);
+            assert.deepEqual(m.history[0].checkins.map((x) => x.id), ['k1', 'off']);
+            assert.equal(m.history[0].challenge.endedAt, 7000);
+            assert.equal(m.history[0].reflection.q1, 'A');
+        }
+        // also when B changed last
+        const m = OT.merge({ ...b, updatedAt: 9000 }, a, 2 * H);
+        assert.deepEqual(m.history[0].checkins.map((x) => x.id), ['k1', 'off']);
+        assert.equal(m.history[0].archivedAt, 7000);
+    });
+
+    test('a journey deleted on one side does not come back as the current journey of the other', () => {
+        const a = st({ updatedAt: 10 });
+        OT.markDeleted(a, 'J', 10);
+        const b = st({ challenge: challenge({ id: 'J' }), checkins: [checkin()], reflection: { q1: 'x', q2: '', q3: '', q4: '' }, updatedAt: 99 });
+        for (const m of [OT.merge(a, b, 2 * H), OT.merge(b, a, 2 * H)]) {
+            assert.equal(m.challenge, null);
+            assert.deepEqual(m.checkins, []);
+            assert.equal(m.reflection.q1, '');
+            assert.deepEqual(m.history, []);
+        }
+    });
+
+    test('a journey ended on one side stays ended even if the other side changed it later', () => {
+        const a = st({ challenge: challenge({ id: 'J', endedAt: 5 * H, summarySeen: true }), updatedAt: 10 });
+        const b = st({ challenge: challenge({ id: 'J' }), checkins: [checkin({ id: 'late' })], updatedAt: 20 });
+        const m = OT.merge(a, b, 6 * H);
+        assert.equal(m.challenge.endedAt, 5 * H);
+        assert.equal(m.challenge.summarySeen, true);
+        assert.deepEqual(m.checkins.map((x) => x.id), ['late']);
+        assert.equal(m.updatedAt, 20);
+    });
+
     test('deletion marks: only finite non-zero times are kept, newest first, capped', () => {
         const many = {};
         for (let i = 1; i <= 600; i++) many['id' + i] = i;

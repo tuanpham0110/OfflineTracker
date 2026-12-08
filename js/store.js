@@ -132,7 +132,6 @@
         for (const k in b || {}) if (!(k in out) || Math.abs(b[k]) > Math.abs(out[k])) out[k] = b[k];
         return cleanDeleted(out);
     }
-    const isDeleted = (data, id) => !!(data.deleted && data.deleted[id] > 0);
     function markDeleted(data, id, now) { data.deleted = joinDeleted(data.deleted, { [id]: now || Date.now() }); }
     function markRestored(data, id, now) { data.deleted = joinDeleted(data.deleted, { [id]: -(now || Date.now()) }); }
 
@@ -295,44 +294,64 @@
         list.length = Math.min(list.length, HISTORY_MAX);
     }
 
-    // Combines the data on this device with the data in the account, when signing in.
-    // The side changed last gives the current journey; history is the union of both. A current
-    // journey that loses (a different journey started on the other side) goes into history.
+    // Combines the data on this device with the data in the account (every sync).
+    // Journeys are matched by id wherever they are (current or history), so nothing recorded on
+    // one side is lost because the other side moved that journey:
+    // - a journey on both sides: fields and reflection from the side changed last (updatedAt),
+    //   check-ins from both (the later edit of each), ended if either side ended it (earliest end);
+    // - a journey in history on either side stays in history (archiving cannot be undone);
+    // - the current journey is the winning side's; the other side's different current journey
+    //   goes into history (or is dropped if it never started);
+    // - deletion marks (deleted) remove journeys, current or past, and check-ins, on both sides;
+    // - a side that ran "Xóa toàn bộ" (wipedAt) removes every journey created before it.
     // Both inputs must be sanitized; neither is changed.
-    // A side that ran "Xóa toàn bộ" (wipedAt) also removes from the other side every journey
-    // created or archived before it, so a device that missed the wipe cannot bring the data back.
     function merge(local, remote, now) {
         const wiped = Math.max(local.wipedAt || 0, remote.wipedAt || 0);
         if (wiped) { local = afterWipe(local, wiped); remote = afterWipe(remote, wiped); }
         const deleted = joinDeleted(local.deleted, remote.deleted);
+        const gone = (id) => !!(deleted && deleted[id] > 0);
         const lt = local.updatedAt || 0, rt = remote.updatedAt || 0;
         const win = rt > lt ? remote : local, lose = win === local ? remote : local;
-        const out = sanitize(JSON.parse(JSON.stringify(win)));
-        const has = (id) => out.history.some((h) => h.challenge.id === id);
-        for (const h of lose.history) if (!has(h.challenge.id)) out.history.push(JSON.parse(JSON.stringify(h)));
-        const lc = lose.challenge;
-        if (lc && !(out.challenge && out.challenge.id === lc.id) && !has(lc.id)) {
-            const e = historyEntry(lose, now);
-            if (e) out.history.push(e);
+        const W = journeysOf(win), L = journeysOf(lose);
+        const out = blank();
+        for (const id of new Set([...W.keys(), ...L.keys()])) {
+            if (gone(id)) continue;
+            const w = W.get(id), l = L.get(id);
+            const j = w && l ? joinJourney(w.j, l.j) : clone((w || l).j);
+            j.checkins = j.checkins.filter((x) => !gone(x.id));
+            const past = [w, l].filter((x) => x && x.past);
+            if (past.length) {
+                out.history.push({ ...j, archivedAt: Math.min(...past.map((x) => x.archivedAt)) });
+            } else if (w) {
+                out.challenge = j.challenge; out.checkins = j.checkins; out.reflection = j.reflection;
+            } else {
+                const e = historyEntry(j, now); // the losing side's current journey
+                if (e) out.history.push(e);
+            }
         }
-        // the winning side still runs a journey the other side had already archived: it stays current
-        if (out.challenge) out.history = out.history.filter((h) => h.challenge.id !== out.challenge.id);
-        // same current journey on both sides: check-ins from both, the later edit of each
-        if (out.challenge && lc && lc.id === out.challenge.id) {
-            const byId = new Map(out.checkins.map((x) => [x.id, x]));
-            const at = (x) => x.updatedAt || x.createdAt || 0;
-            for (const x of lose.checkins) { const o = byId.get(x.id); if (!o || at(x) > at(o)) byId.set(x.id, JSON.parse(JSON.stringify(x))); }
-            out.checkins = [...byId.values()]; // winner's order, then the other side's new ones
-        }
-        delete out.deleted;
-        if (deleted) {
-            out.deleted = deleted;
-            out.history = out.history.filter((h) => !isDeleted(out, h.challenge.id));
-            out.checkins = out.checkins.filter((x) => !isDeleted(out, x.id));
-        }
-        tidyHistory(out.history);
         out.updatedAt = Math.max(lt, rt);
         if (wiped) out.wipedAt = wiped;
+        if (deleted) out.deleted = deleted;
+        return sanitize(out);
+    }
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    // id -> { j: { challenge, checkins, reflection }, past, archivedAt } for every journey of `d`
+    function journeysOf(d) {
+        const m = new Map();
+        for (const h of d.history) m.set(h.challenge.id, { j: h, past: true, archivedAt: h.archivedAt });
+        if (d.challenge && !m.has(d.challenge.id)) m.set(d.challenge.id, { j: { challenge: d.challenge, checkins: d.checkins, reflection: d.reflection }, past: false });
+        return m;
+    }
+    // The same journey from two sides; `w` is from the side changed last.
+    function joinJourney(w, l) {
+        const out = { challenge: clone(w.challenge), checkins: [], reflection: clone(w.reflection) };
+        const at = (x) => x.updatedAt || x.createdAt || 0;
+        const byId = new Map(w.checkins.map((x) => [x.id, x]));
+        for (const x of l.checkins) { const o = byId.get(x.id); if (!o || at(x) > at(o)) byId.set(x.id, x); }
+        out.checkins = clone([...byId.values()]); // winner's order, then the other side's new ones
+        const ends = [w.challenge.endedAt, l.challenge.endedAt].filter(Number.isFinite);
+        out.challenge.endedAt = ends.length ? Math.min(...ends) : null;
+        out.challenge.summarySeen = !!(w.challenge.summarySeen || l.challenge.summarySeen);
         return out;
     }
     // A copy of `d` without what existed before the wipe at `at`. A journey counts by when it was
