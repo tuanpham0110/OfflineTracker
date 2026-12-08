@@ -1,5 +1,5 @@
 /* OFFLINE TRACKER — formatting helpers, summary image (PNG) and journal PDF.
-   Exports are drawn on <canvas> (so Vietnamese text renders with the site font)
+   Exports are drawn on <canvas> (so Vietnamese text renders with the site's system font)
    and the PDF is assembled here without any external library. */
 (function () {
     'use strict';
@@ -30,16 +30,12 @@
     OT.fmt = fmt;
 
     const C = { blue: '#2563EB', deep: '#1E3A8A', ice: '#EFF6FF', soft: '#BFDBFE', white: '#FFFFFF', slate: '#334155' };
-    const FAMILY = '"Open Sans", "Segoe UI", Roboto, Arial, sans-serif';
+    // the site font (css --font): the system UI font, as on Facebook, so nothing has to load first
+    const FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
     async function fontsReady() {
-        if (!document.fonts || !document.fonts.load) return;
-        try {
-            await Promise.race([
-                Promise.all(['400', '500', '600', '700', '800'].map((w) => document.fonts.load(`${w} 32px "Open Sans"`, 'Tiếng Việt 24H'))),
-                new Promise((r) => setTimeout(r, 2500)),
-            ]);
-        } catch (e) { /* fall back to system font */ }
+        if (!document.fonts || !document.fonts.ready) return;
+        try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* draw anyway */ }
     }
 
     function font(ctx, size, weight) { ctx.font = `${weight || 400} ${size}px ${FAMILY}`; }

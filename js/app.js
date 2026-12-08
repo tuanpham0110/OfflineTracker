@@ -145,7 +145,7 @@
         s += '<g class="dial__sweep"><line x1="200" y1="200" x2="200" y2="30" stroke="#2563EB" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="30" r="7" fill="#2563EB"/></g><circle cx="200" cy="200" r="118" fill="#FFFFFF"/>';
         ['0', '6', '12', '18'].forEach((t, i) => {
             const a = (i / 4) * Math.PI * 2 - Math.PI / 2;
-            s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="Open Sans, sans-serif">${t}</text>`;
+            s += `<text x="${(200 + Math.cos(a) * 134).toFixed(1)}" y="${(200 + Math.sin(a) * 134 + 5).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#2563EB" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif">${t}</text>`;
         });
         svg.innerHTML = s;
 

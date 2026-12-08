@@ -12,7 +12,6 @@
     "cache": [
         { "path": "/css/*", "value": "public, max-age=31536000, immutable" },
         { "path": "/js/*", "value": "public, max-age=31536000, immutable" },
-        { "path": "/fonts/*", "value": "public, max-age=31536000, immutable" },
         { "path": "/icons/*", "value": "public, max-age=604800" },
         { "path": "/og-image.jpg", "value": "public, max-age=604800" },
         { "path": "/sw.js", "value": "no-cache" },

@@ -1,16 +1,16 @@
 /* OFFLINE TRACKER service worker — caches the app shell so it opens without a connection.
    Journal data never passes through here: it stays in the browser's localStorage.
    CACHE and the ?v= values below are written by `npm run sync` (tools/sync.mjs): do not edit them by hand. */
-const CACHE = 'offline-tracker-b9188f1a34';
+const CACHE = 'offline-tracker-1a7ea13d9c';
 const SHELL = [
     './',
     './index.html',
-    './css/styles.css?v=6e38d587',
+    './css/styles.css?v=076243ea',
     './js/store.js?v=e1600f47',
     './js/ui.js?v=f94bd1ae',
-    './js/export.js?v=8612108b',
+    './js/export.js?v=68a616db',
     './js/firebase-config.js?v=83ceb911',
-    './js/app.js?v=15cdf550',
+    './js/app.js?v=ebb76dfc',
     './js/account.js?v=50a624e7',
     './manifest.webmanifest',
     './icons/icon.svg',
@@ -18,8 +18,6 @@ const SHELL = [
     './icons/icon-512.png',
     './icons/icon-maskable-512.png',
     './icons/apple-touch-icon.png',
-    './fonts/open-sans-latin-wght.woff2',
-    './fonts/open-sans-vietnamese-wght.woff2',
     './404.html',
 ];
 // After this long without an answer, a navigation is served from the cached shell (if any).
@@ -61,7 +59,7 @@ self.addEventListener('fetch', (e) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
 
-    // Everything the app shell uses is on this origin (fonts and the Firebase SDK are self-hosted);
+    // Everything the app shell uses is on this origin (the Firebase SDK is self-hosted; text uses system fonts);
     // requests to Google (sign-in, Firestore) are left to the network.
     if (url.origin !== self.location.origin) return;
 

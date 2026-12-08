@@ -240,7 +240,7 @@ test.describe('offline', () => {
             await expect(page.locator('.page.is-active')).toHaveCount(1);
         }
         expect(await page.evaluate(() => getComputedStyle(document.querySelector('.tabbar')).position)).toBe('fixed');
-        expect(await page.evaluate(() => document.fonts.check('700 16px "Open Sans"', 'Ấ'))).toBe(true);
+        expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/Segoe UI/);
         await context.setOffline(false);
     });
 });
