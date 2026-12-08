@@ -31,6 +31,7 @@
         const ok = OT.save(state);
         storageFailed = !ok;
         updateBanner();
+        document.dispatchEvent(new CustomEvent('ot:saved')); // js/account.js sends it to the account
         return ok;
     }
     updateBanner();
@@ -122,7 +123,7 @@
         if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
     }
     menuBtn.addEventListener('click', openDrawer);
-    drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a')) closeDrawer(); });
+    drawer.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]') || e.target.closest('a, [data-action]')) closeDrawer(); });
     document.addEventListener('keydown', (e) => {
         if (!drawer.classList.contains('is-open')) return;
         if (e.key === 'Escape') { closeDrawer(); return; }
@@ -867,8 +868,12 @@
             state = OT.archive(state, now()); persist(); lastStatus = null; resetSetupForm();
             go('welcome', 'setup'); UI.toast(st0 === 'scheduled' ? 'Sẵn sàng cho một hành trình mới.' : 'Đã lưu hành trình vào Lịch sử. Sẵn sàng cho hành trình mới.');
         } else if (a === 'wipe') {
-            if (!await UI.confirm('Xóa toàn bộ dữ liệu?', 'Mọi hành trình, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
+            const synced = document.documentElement.classList.contains('signed-in');
+            if (!await UI.confirm('Xóa toàn bộ dữ liệu?', synced
+                ? 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư sẽ bị xóa vĩnh viễn, cả trên thiết bị này lẫn trên tài khoản của bạn. Không thể hoàn tác.'
+                : 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
             OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm(); updateBanner();
+            document.dispatchEvent(new CustomEvent('ot:saved')); // also empties the account copy
             go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
         } else if (a === 'download-backup') {
             const raw = OT.backup();
@@ -888,6 +893,8 @@
     }
 
     window.addEventListener('storage', (e) => { if (e.key === OT.KEY) { reloadState(); lastStatus = null; renderAll(); } });
+    // js/account.js replaced the data (signed in, newer copy from another device, signed out)
+    document.addEventListener('ot:external', () => { reloadState(); lastStatus = null; renderAll(); });
 
     function reveal() {
         const els = $$('.reveal');

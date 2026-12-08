@@ -28,7 +28,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/open-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/open-sans-vietnamese-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=4eff998c">
+<link rel="stylesheet" href="css/styles.css?v=6e38d587">
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -45,9 +45,11 @@
 }
 </script>
 <script src="js/store.js?v=e1600f47" defer></script>
-<script src="js/ui.js?v=a7b4acb2" defer></script>
+<script src="js/ui.js?v=f94bd1ae" defer></script>
 <script src="js/export.js?v=8612108b" defer></script>
-<script src="js/app.js?v=77ceda23" defer></script>
+<script src="js/firebase-config.js?v=83ceb911" defer></script>
+<script src="js/app.js?v=15cdf550" defer></script>
+<script type="module" src="js/account.js?v=50a624e7"></script>
 </head>
 <body>
 <a class="skip" href="#main" data-skip>Bỏ qua tới nội dung chính</a>
@@ -68,6 +70,7 @@
             <a href="#summary" data-nav="summary"><span class="n">04</span>Tổng kết</a>
             <a href="#history" data-nav="history"><i data-icon="history"></i>Lịch sử</a>
         </nav>
+        <button class="acct-btn" type="button" data-action="account" data-cloud id="acct-head" aria-label="Đăng nhập"><span class="avatar" id="acct-head-av" aria-hidden="true"><i data-icon="user"></i></span><span class="acct-btn__label" id="acct-head-label" aria-hidden="true">Đăng nhập</span></button>
         <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-controls="drawer" aria-expanded="false" aria-label="Mở menu"><i data-icon="menu"></i></button>
     </div>
 </header>
@@ -95,6 +98,7 @@
             <button class="icon-btn" type="button" data-drawer-close aria-label="Đóng menu"><i data-icon="x"></i></button>
         </div>
         <div class="drawer__body">
+            <button class="acct-card" type="button" data-action="account" data-cloud><span class="avatar avatar--md" id="acct-drawer-av" aria-hidden="true"><i data-icon="user"></i></span><span><strong id="acct-drawer-name">Đăng nhập</strong><small id="acct-drawer-sub">Lưu nhật ký trên mọi thiết bị</small></span><i data-icon="arrow"></i></button>
             <div class="drawer__group">
                 <p class="drawer__title">Hành trình của bạn</p>
                 <ul class="navlist">
@@ -115,7 +119,7 @@
                 </ul>
             </div>
         </div>
-        <p class="drawer__foot">Không cần tài khoản. Nhật ký chỉ lưu trên trình duyệt này.</p>
+        <p class="drawer__foot" id="drawer-foot">Không cần tài khoản. Nhật ký chỉ lưu trên trình duyệt này.</p>
     </div>
 </div>
 
@@ -187,6 +191,7 @@
                 <h2 class="t-h1" id="setup-title">Chuẩn bị cho 24 giờ của bạn</h2>
                 <p class="t-lead">Không cần tài khoản, email hay số điện thoại. Mọi ghi nhận được lưu ngay trên thiết bị này.</p>
                 <p class="note" id="privacy"><i data-icon="lock"></i><span>Website không theo dõi điện thoại và không thể biết bạn có mở ứng dụng nào hay không. Nhật ký chỉ gồm những gì bạn tự ghi lại.</span></p>
+                <p class="note" data-cloud><i data-icon="cloud"></i><span id="acct-note-text"></span></p>
             </div>
             <div>
                 <form class="card" id="setup-form" novalidate aria-describedby="setup-required">
@@ -351,7 +356,7 @@
         <div class="wrap split">
             <div class="stack">
                 <h2 class="t-h2" id="data-title">Dữ liệu &amp; quyền riêng tư</h2>
-                <p class="t-muted">Nhật ký chỉ nằm trên trình duyệt này, không gửi lên máy chủ nào. Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.</p>
+                <p class="t-muted" id="data-where">Nhật ký chỉ nằm trên trình duyệt này, không gửi lên máy chủ nào. Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.</p>
             </div>
             <div class="btn-group">
                 <button class="btn btn--secondary" type="button" data-action="export-json"><i data-icon="download"></i>Tải dữ liệu (JSON)</button>
@@ -532,6 +537,40 @@
             <button class="btn btn--danger" type="button" id="hs-delete"><i data-icon="trash"></i>Xóa</button>
             <button class="btn btn--secondary" type="button" id="hs-json"><i data-icon="download"></i>JSON</button>
             <button class="btn" type="button" id="hs-pdf"><i data-icon="file"></i>Tải PDF</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Account (only when js/firebase-config.js is filled in) -->
+<dialog id="dlg-account" aria-labelledby="ac-title" aria-describedby="ac-sub">
+    <div class="sheet sheet--sm">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <div class="sheet__head">
+            <div><h2 class="sheet__title" id="ac-title">Đăng nhập</h2><p class="sheet__sub" id="ac-sub">Lưu nhật ký và lịch sử lên tài khoản để mở trên mọi thiết bị.</p></div>
+            <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+        </div>
+        <div class="sheet__body">
+            <div id="ac-out">
+                <div class="alert alert--error mb-16" id="ac-error" role="alert" hidden></div>
+                <button class="btn btn--google btn--block" type="button" id="ac-google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Tiếp tục với Google</span></button>
+                <p class="or"><span>hoặc dùng email</span></p>
+                <form id="ac-form" novalidate>
+                    <div class="field" id="ac-name-wrap" hidden><label class="field__label" for="ac-name">Tên hiển thị <span class="opt">(không bắt buộc)</span></label><input class="input" id="ac-name" autocomplete="name" maxlength="60"></div>
+                    <div class="field"><label class="field__label" for="ac-email">Email</label><input class="input" type="email" id="ac-email" autocomplete="email" inputmode="email" required></div>
+                    <div class="field"><label class="field__label" for="ac-pass">Mật khẩu</label><input class="input" type="password" id="ac-pass" autocomplete="current-password" minlength="6" required aria-describedby="ac-pass-hint"><p class="field__hint" id="ac-pass-hint" hidden>Tối thiểu 6 ký tự.</p></div>
+                    <div class="field"><button class="btn btn--lg btn--block" type="submit" id="ac-submit">Đăng nhập</button></div>
+                </form>
+                <div class="ac-links"><button class="linklike" type="button" id="ac-forgot">Quên mật khẩu?</button><button class="linklike" type="button" id="ac-mode">Chưa có tài khoản? Đăng ký</button></div>
+            </div>
+            <div id="ac-in" hidden>
+                <div class="profile"><span class="avatar avatar--lg" id="ac-av" aria-hidden="true"></span><div><p class="profile__name" id="ac-name-out"></p><p class="t-small t-muted" id="ac-email-out"></p></div></div>
+                <p class="sync" id="ac-sync" role="status"></p>
+                <p class="t-small t-muted mt-12">Hành trình đang diễn ra, lịch sử, check-in và phần tự phản tư được lưu trên tài khoản. Đăng nhập cùng tài khoản trên thiết bị khác để mở tiếp.</p>
+                <div class="btn-group mt-20">
+                    <button class="btn btn--secondary" type="button" id="ac-sync-now"><i data-icon="refresh"></i>Đồng bộ ngay</button>
+                    <button class="btn btn--danger" type="button" id="ac-signout"><i data-icon="logout"></i>Đăng xuất</button>
+                </div>
+            </div>
         </div>
     </div>
 </dialog>

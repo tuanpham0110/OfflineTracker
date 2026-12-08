@@ -1,7 +1,7 @@
 # OFFLINE TRACKER – 24 HOURS, YOUR STORY.
 
 Website đồng hành cùng thử thách 24 giờ tạm rời mạng xã hội của tạp chí OFFLINE.
-Không tài khoản, không máy chủ, không thu thập dữ liệu: mọi ghi nhận nằm trong trình duyệt của người dùng.
+Mặc định không tài khoản, không máy chủ, không thu thập dữ liệu: mọi ghi nhận nằm trong trình duyệt của người dùng. Có thể bật **đăng nhập (Firebase)** để người dùng đồng bộ nhật ký giữa các thiết bị — xem mục *Đăng nhập và đồng bộ*.
 
 ## Chạy trên máy tính
 
@@ -33,6 +33,29 @@ HTTPS là bắt buộc để service worker (dùng offline) hoạt động — c
 **Trước mỗi lần deploy:** chạy `npm run sync` (xem mục *Version tài nguyên và header* bên dưới). `npm run sync:check` báo lỗi nếu còn file chưa đồng bộ, dùng được trong CI.
 
 **Deploy ở thư mục con** (vd. GitHub Pages dạng `https://user.github.io/ten-repo/`): app (`index.html`, `sw.js`, manifest) dùng đường dẫn tương đối nên vẫn chạy. Riêng `404.html` cố ý dùng đường dẫn tuyệt đối (`/css/...`, `/`) vì host trả trang này ở mọi độ sâu URL (`/a/b/c`), nơi đường dẫn tương đối sẽ trỏ sai. Khi deploy ở thư mục con, thêm tiền tố `/ten-repo` vào mọi đường dẫn bắt đầu bằng `/` trong `404.html` (icon, CSS, logo và hai nút) rồi chạy `npm run sync`.
+
+## Đăng nhập và đồng bộ (Firebase, không bắt buộc)
+
+Khi `js/firebase-config.js` để `null` (mặc định), web không hiện nút đăng nhập và chạy như cũ. Để bật:
+
+1. Vào https://console.firebase.google.com → **Add project** (Google Analytics: không cần).
+2. **Build → Authentication → Get started → Sign-in method**: bật **Google** và **Email/Password**.
+3. **Authentication → Settings → Authorized domains**: thêm tên miền đã deploy (vd. `ten-ban-chon.netlify.app`). `localhost` có sẵn.
+4. **Build → Firestore Database → Create database** (chế độ *production*, chọn vùng `asia-southeast1`). Tab **Rules**: dán nội dung file `firestore.rules` → **Publish**.
+5. **Project settings (bánh răng) → Your apps → Web (`</>`)** → đặt tên → copy object `firebaseConfig` vào `js/firebase-config.js`:
+   ```js
+   window.OT_FIREBASE = { apiKey: '…', authDomain: 'ten-project.firebaseapp.com', projectId: 'ten-project', appId: '…' };
+   ```
+6. `npm run sync` rồi deploy lại.
+
+Cách hoạt động (`js/account.js`):
+
+- Nhật ký vẫn lưu trong localStorage như cũ; tài khoản giữ một bản sao ở Firestore `users/{uid}` (`data`: chuỗi JSON, `updatedAt`). Đọc/ghi qua REST API của Firestore; chỉ SDK Firebase Auth (tự host trong `js/vendor/`) được tải, và chỉ khi đã cấu hình.
+- **Đăng nhập** gộp dữ liệu trên máy với tài khoản (`OT.merge()` trong `js/store.js`): bên sửa sau giữ hành trình hiện tại, lịch sử là hợp của hai bên. Dữ liệu trên máy được đánh dấu thuộc tài khoản nào (`offline-tracker:v1:owner`), nên không bao giờ gộp nhầm dữ liệu của người khác.
+- Mỗi thay đổi được gửi lên sau ~1 giây; bản trên tài khoản được đọc lại khi mở lại tab, mỗi phút và khi có mạng trở lại. Mất mạng thì thay đổi vẫn nằm trên máy và được gửi lại sau.
+- **Đăng xuất** xóa nhật ký khỏi thiết bị (vẫn còn trên tài khoản). **Xóa toàn bộ dữ liệu** khi đang đăng nhập xóa cả bản trên tài khoản.
+- CSP trong `tools/headers.json` cho phép thêm các tên miền Google cần cho đăng nhập (`apis.google.com`, `*.firebaseapp.com`, `identitytoolkit`/`securetoken`/`firestore.googleapis.com`, ảnh đại diện `*.googleusercontent.com`); `Cross-Origin-Opener-Policy` là `same-origin-allow-popups` để cửa sổ đăng nhập Google hoạt động. Nếu dùng `authDomain` riêng (không phải `*.firebaseapp.com`), thêm nó vào `frame-src`.
+- Kiểm thử: `tests/e2e/account.spec.mjs` thay Firebase bằng bản giả (module Auth giả + Firestore trong bộ nhớ), không cần project thật.
 
 ## Sau khi deploy: gắn tên miền thật (SEO)
 
@@ -69,7 +92,10 @@ js/store.js             Danh sách lựa chọn, lưu trữ localStorage, tính 
 js/ui.js                Component dùng chung: icon, stat, fact, empty, state, bars, cols,
                         choiceGroup, errorSummary, setLoading, toast, dialog, confirm
 js/export.js            Định dạng ngày giờ, xuất ảnh PNG, PDF (tự dựng, không thư viện), JSON
-js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư
+js/app.js               Điều hướng, đồng hồ, form check-in, nhật ký, biểu đồ, phản tư, lịch sử
+js/account.js           Đăng nhập Firebase + đồng bộ Firestore (chỉ chạy khi js/firebase-config.js có cấu hình)
+js/vendor/              Firebase Auth SDK tự host
+firestore.rules         Luật bảo mật Firestore: mỗi người chỉ đọc/ghi nhật ký của mình
 fonts/                  Open Sans (woff2 latin + vietnamese) và giấy phép OFL
 sw.js, manifest.webmanifest, icons/   PWA – mở lại được khi mất mạng (kể cả font, ngay từ lần đầu)
 404.html, robots.txt, og-image.jpg     SEO
@@ -93,7 +119,7 @@ tests/                  Kiểm thử: unit/ (node:test), e2e/ (Playwright + axe)
 
 - HTTPS tự bật trên Netlify/Vercel; `Strict-Transport-Security` buộc trình duyệt luôn dùng HTTPS.
 - `Content-Security-Policy` chỉ cho chạy script và CSS của chính site (không script/style inline, không bên thứ ba), chặn nhúng iframe (`frame-ancestors 'none'`), kèm `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
-- Không cookie, không analytics, không gửi dữ liệu ra ngoài: mọi tài nguyên (kể cả font) đều nằm trên cùng tên miền, CSP chỉ cho phép `'self'`; ghi chú người dùng luôn được escape trước khi hiển thị.
+- Không cookie, không analytics: mọi tài nguyên (kể cả font và Firebase SDK) đều nằm trên cùng tên miền. Dữ liệu chỉ rời trình duyệt khi người dùng tự đăng nhập (gửi tới Firebase của chính site); ghi chú người dùng luôn được escape trước khi hiển thị.
 - Script `defer`, CSS/JS có `?v=<hash nội dung>` để cache 1 năm (`immutable`); host nén gzip/brotli và phân phối qua CDN.
 - Ảnh: icon PNG đã nén (2–7 KB), ảnh chia sẻ `og-image.jpg` 1200×630 (~45 KB), mọi ảnh khai báo kích thước để không xô lệch bố cục.
 - Xuất file: trên máy tính, file PNG/PDF/JSON được tải xuống bình thường. Trên iPhone/iPad (nơi tải blob không ổn định, nhất là khi cài thành app) file đi qua bảng chia sẻ của hệ thống (“Lưu vào Tệp”, AirDrop…); nếu hệ thống đòi một lần chạm mới, app hiện nút “Lưu file” để thử lại.
@@ -141,4 +167,4 @@ npm run test:all     # sync:check + cả hai
 - Giá trị lựa chọn (`app`, `context`, `feeling`, `choice`, `hardest`) được đối chiếu với danh sách trong `js/store.js` khi đọc; giá trị lạ được thay bằng mặc định.
 - Giờ của check-in chỉ sửa được trong khoảng của hành trình (từ lúc bắt đầu tới lúc kết thúc, hoặc tới hiện tại nếu đang diễn ra). Check-in mới không được lưu nếu hành trình đã kết thúc trong lúc form đang mở.
 - Website **không** phát hiện hay xác minh việc mở TikTok/Facebook/Instagram; mọi số liệu do người dùng tự nhập.
-- Không có đồng bộ lên máy chủ. Dữ liệu chỉ tồn tại trên trình duyệt/thiết bị đã ghi; chế độ ẩn danh sẽ xóa khi đóng cửa sổ.
+- Khi chưa đăng nhập (hoặc chưa cấu hình Firebase), không có đồng bộ lên máy chủ: dữ liệu chỉ tồn tại trên trình duyệt/thiết bị đã ghi; chế độ ẩn danh sẽ xóa khi đóng cửa sổ.

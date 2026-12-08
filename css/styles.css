@@ -501,6 +501,35 @@ body.has-fab { padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset
 @media (min-width: 640px) { .export { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .export .btn { justify-content: flex-start; text-align: left; }
 
+/* Account (js/account.js) — hidden unless Firebase is configured and loaded */
+html:not(.cloud-on) [data-cloud] { display: none !important; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--blue); color: var(--white); display: inline-grid; place-items: center; font-weight: 800; font-size: 14px; overflow: hidden; flex: none; }
+.avatar svg { width: 18px; height: 18px; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--md { width: 40px; height: 40px; font-size: 16px; }
+.avatar--lg { width: 56px; height: 56px; font-size: 22px; }
+.acct-btn { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 4px; border: var(--line); border-radius: var(--r-pill); background: var(--white); color: var(--deep); font-weight: 700; font-size: var(--fs-sm); cursor: pointer; transition: background .2s, border-color .2s; }
+.acct-btn:hover { background: var(--ice); border-color: var(--blue); }
+.acct-btn__label { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 960px) { .cloud-on .acct-btn { display: inline-flex; margin-left: var(--s2); } }
+.sync-error .acct-btn .avatar { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--deep); }
+.acct-card { display: flex; align-items: center; gap: var(--s3); width: 100%; margin-bottom: var(--s6); padding: var(--s3); border: var(--line); border-radius: var(--r-md); background: var(--ice); color: var(--deep); text-align: left; cursor: pointer; }
+.acct-card:hover { border-color: var(--blue); }
+.acct-card strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.acct-card small { display: block; font-size: var(--fs-xs); color: var(--ink-2); overflow-wrap: anywhere; }
+.acct-card > span:nth-child(2) { flex: 1; }
+.acct-card > svg { width: 18px; height: 18px; color: var(--blue); flex: none; }
+.btn--google { --btn-bg: var(--white); --btn-fg: var(--slate); --btn-bd: var(--control); }
+.btn--google:hover { --btn-bg: var(--ice); --btn-bd: var(--blue); --btn-fg: var(--deep); }
+.or { display: flex; align-items: center; gap: var(--s3); margin: var(--s5) 0; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--soft); }
+.ac-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s4); margin-top: var(--s4); font-size: var(--fs-sm); }
+.ac-links .linklike { color: var(--blue); font-weight: 600; min-height: 32px; }
+.profile { display: flex; align-items: center; gap: var(--s4); }
+.profile__name { font-weight: 800; color: var(--deep); font-size: var(--fs-lg); overflow-wrap: anywhere; }
+.sync { margin-top: var(--s4); min-height: 1.5em; font-size: var(--fs-sm); font-weight: 600; color: var(--blue); }
+.sync.is-error { color: var(--deep); }
+
 /* History */
 .hists { display: grid; gap: var(--s3); }
 @media (min-width: 760px) { .hists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
