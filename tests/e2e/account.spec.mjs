@@ -315,6 +315,36 @@ test('a device that was offline does not overwrite what another device did meanw
     await ctx2.close();
 });
 
+test('a write refused because another device wrote first does not undo what that device did', async ({ page, context }) => {
+    const fs = fakeFirestore();
+    await withFirebase(context, fs);
+    let beforePatch = null;
+    await context.route('https://firestore.googleapis.com/**', async (r) => {
+        if (r.request().method() === 'PATCH' && beforePatch) { const f = beforePatch; beforePatch = null; await f(); }
+        return fs.handler(r);
+    });
+    await openWith(page, '#journey', activeState({ checkins: [checkin({ id: 'k1' })] }));
+    await openAccount(page);
+    await page.locator('#ac-google').click();
+    await expect.poll(() => fs.data('g-lan') && fs.data('g-lan').checkins.length).toBe(1);
+
+    // a check-in here; just before it is written, another device (edited a moment later) ends the journey
+    await page.locator('[data-action="open-checkin"]:visible').first().click();
+    await fillCheckin(page);
+    await page.locator('#ci-submit').click();
+    const edited = (await stored(page)).updatedAt;
+    const ended = Date.now();
+    beforePatch = async () => {
+        const other = fs.data('g-lan');
+        other.challenge.endedAt = ended; other.challenge.summarySeen = true; other.updatedAt = edited + 1;
+        fs.seed('g-lan', other);
+    };
+    await expect.poll(() => fs.data('g-lan').checkins.length).toBe(2);
+    expect(beforePatch).toBeNull(); // the first write was refused and done again
+    expect(fs.data('g-lan').challenge.endedAt).toBe(ended);
+    await expect.poll(async () => (await stored(page)).challenge.endedAt).toBe(ended);
+});
+
 test('creating an account with a short password shows the reason', async ({ page, context }) => {
     await withFirebase(context, fakeFirestore());
     await openWith(page, '#welcome');

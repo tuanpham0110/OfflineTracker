@@ -144,8 +144,11 @@ async function syncOnce() {
             let next;
             if (mine && mine !== u.uid) next = remote || OT.blank(); // device data belongs to another account
             else next = remote ? OT.merge(local, remote, Date.now()) : local;
+            // updatedAt stays the time of the last edit (merge() keeps the later of the two): a
+            // sync, above all one the account refused, must not make this copy look newer.
+            // Data saved before updatedAt existed gets one now, else an empty copy would tie with it.
+            if (!Number.isFinite(next.updatedAt) && (next.challenge || next.history.length)) next.updatedAt = Date.now();
             const send = !remote || !same(next, remote);
-            if (send) next.updatedAt = Date.now(); // other devices must see that something changed
             if (!same(next, local)) {
                 OT.save(next, true);
                 if (!same(content(next), content(local))) notifyApp(); // edits made from now on build on it
