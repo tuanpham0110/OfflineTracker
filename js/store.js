@@ -108,8 +108,33 @@
         if (d && typeof d === 'object' && Number.isFinite(d.updatedAt)) b.updatedAt = d.updatedAt;
         // when "Xóa toàn bộ" last ran on a signed-in device: merge() drops anything older
         if (d && typeof d === 'object' && Number.isFinite(d.wipedAt)) b.wipedAt = d.wipedAt;
+        const del = cleanDeleted(d && typeof d === 'object' ? d.deleted : null);
+        if (del) b.deleted = del;
         return b;
     }
+
+    // Journeys removed from history and check-ins deleted, by id (ids are unique across both), so a
+    // device that still has one cannot bring it back:
+    // { id: time } with a positive time when it was removed, a negative one when "Hoàn tác" put it
+    // back. For each id the latest of the two counts. The newest DELETED_MAX are kept.
+    const DELETED_MAX = 500;
+    function cleanDeleted(m) {
+        if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+        const list = Object.keys(m).filter((k) => Number.isFinite(m[k]) && m[k] !== 0)
+            .sort((a, b) => Math.abs(m[b]) - Math.abs(m[a])).slice(0, DELETED_MAX);
+        if (!list.length) return null;
+        const out = {};
+        for (const k of list) out[k] = m[k];
+        return out;
+    }
+    function joinDeleted(a, b) {
+        const out = { ...(a || {}) };
+        for (const k in b || {}) if (!(k in out) || Math.abs(b[k]) > Math.abs(out[k])) out[k] = b[k];
+        return cleanDeleted(out);
+    }
+    const isDeleted = (data, id) => !!(data.deleted && data.deleted[id] > 0);
+    function markDeleted(data, id, now) { data.deleted = joinDeleted(data.deleted, { [id]: now || Date.now() }); }
+    function markRestored(data, id, now) { data.deleted = joinDeleted(data.deleted, { [id]: -(now || Date.now()) }); }
 
     // challenge + checkins + reflection of one journey (the current one, or one in history)
     function sanitizeJourney(d) {
@@ -243,6 +268,7 @@
     function archive(data, now) {
         const next = blank();
         if (Number.isFinite(data.wipedAt)) next.wipedAt = data.wipedAt;
+        if (data.deleted) next.deleted = { ...data.deleted };
         next.history = (data.history || []).slice();
         const e = historyEntry(data, now);
         if (e && !next.history.some((h) => h.challenge.id === e.challenge.id)) {
@@ -278,6 +304,7 @@
     function merge(local, remote, now) {
         const wiped = Math.max(local.wipedAt || 0, remote.wipedAt || 0);
         if (wiped) { local = afterWipe(local, wiped); remote = afterWipe(remote, wiped); }
+        const deleted = joinDeleted(local.deleted, remote.deleted);
         const lt = local.updatedAt || 0, rt = remote.updatedAt || 0;
         const win = rt > lt ? remote : local, lose = win === local ? remote : local;
         const out = sanitize(JSON.parse(JSON.stringify(win)));
@@ -290,15 +317,29 @@
         }
         // the winning side still runs a journey the other side had already archived: it stays current
         if (out.challenge) out.history = out.history.filter((h) => h.challenge.id !== out.challenge.id);
+        // same current journey on both sides: check-ins from both, the later edit of each
+        if (out.challenge && lc && lc.id === out.challenge.id) {
+            const byId = new Map(out.checkins.map((x) => [x.id, x]));
+            const at = (x) => x.updatedAt || x.createdAt || 0;
+            for (const x of lose.checkins) { const o = byId.get(x.id); if (!o || at(x) > at(o)) byId.set(x.id, JSON.parse(JSON.stringify(x))); }
+            out.checkins = [...byId.values()]; // winner's order, then the other side's new ones
+        }
+        delete out.deleted;
+        if (deleted) {
+            out.deleted = deleted;
+            out.history = out.history.filter((h) => !isDeleted(out, h.challenge.id));
+            out.checkins = out.checkins.filter((x) => !isDeleted(out, x.id));
+        }
         tidyHistory(out.history);
         out.updatedAt = Math.max(lt, rt);
         if (wiped) out.wipedAt = wiped;
         return out;
     }
-    // A copy of `d` without what existed before the wipe at `at`.
+    // A copy of `d` without what existed before the wipe at `at`. A journey counts by when it was
+    // created, not when it went into history: a device that missed the wipe may archive an old one later.
     function afterWipe(d, at) {
         const out = sanitize(JSON.parse(JSON.stringify(d)));
-        out.history = out.history.filter((h) => h.archivedAt > at);
+        out.history = out.history.filter((h) => h.challenge.createdAt > at);
         if (out.challenge && !(out.challenge.createdAt > at)) {
             out.challenge = null; out.checkins = []; out.reflection = blank().reflection;
         }
@@ -306,9 +347,18 @@
     }
 
     // Removes one past journey from history; returns it (or null).
-    function forget(data, id) {
+    // and marks it deleted, so syncing does not bring it back from another device.
+    function forget(data, id, now) {
         const i = (data.history || []).findIndex((h) => h.challenge.id === id);
-        return i < 0 ? null : data.history.splice(i, 1)[0];
+        if (i < 0) return null;
+        markDeleted(data, id, now);
+        return data.history.splice(i, 1)[0];
+    }
+    // "Hoàn tác" after forget(): puts the entry back at `index` and clears the mark.
+    function unforget(data, entry, index, now) {
+        const id = entry.challenge.id;
+        if (!data.history.some((h) => h.challenge.id === id)) data.history.splice(Math.min(index, data.history.length), 0, entry);
+        markRestored(data, id, now);
     }
     // Single definition of "ended early", shared by the summary page, the PNG and the PDF.
     function endedEarly(c) { return !!(c && c.endedAt && c.endedAt < c.endAt); }
@@ -354,7 +404,7 @@
 
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
-        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, merge, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
+        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, unforget, markDeleted, markRestored, merge, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },

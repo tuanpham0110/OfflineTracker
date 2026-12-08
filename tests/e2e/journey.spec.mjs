@@ -201,6 +201,16 @@ test.describe('exports', () => {
         await expect(toast(page)).toContainText('Đang tải xuống dữ liệu JSON');
     });
 
+    test('JSON with only history (after "Bắt đầu hành trình mới") holds that history', async ({ page }) => {
+        const past = doneState({ checkins: [checkin({ id: 'h1' })] });
+        await openWith(page, '#log', { ...past, challenge: null, checkins: [], history: [{ challenge: past.challenge, checkins: past.checkins, reflection: past.reflection, archivedAt: Date.now() }] });
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#page-log [data-action="export-json"]').click()]);
+        const data = JSON.parse(readFileSync(await dl.path(), 'utf8'));
+        expect(data.challenge).toBeNull();
+        expect(data.history).toHaveLength(1);
+        expect(data.history[0].checkins.map((c) => c.id)).toEqual(['h1']);
+    });
+
     test('PDF', async ({ page }) => {
         await openWith(page, '#summary', doneState({ checkins: many(), reflection: { q1: 'Một', q2: 'Hai', q3: '', q4: 'Bốn' } }));
         const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.locator('#page-summary [data-action="export-pdf"]').click()]);
@@ -283,6 +293,39 @@ test.describe('actions that went stale while a dialog was open', () => {
         const s = await stored(page);
         expect(s.challenge.id).not.toBe('c1');
         expect(s.challenge.endedAt).toBeNull();
+    });
+
+    test('delete a check-in: another tab deletes it first → "yes" does not delete the next one', async ({ page, context }) => {
+        await openWith(page, '#log', activeState({ checkins: [checkin({ id: 'a', ts: Date.now() - 60000 }), checkin({ id: 'b', ts: Date.now() - 30000 })] }));
+        await page.locator('#timeline-list [data-del="a"]').click();
+        await page.waitForSelector('#dlg-confirm[open]', { state: 'attached' });
+        const other = await context.newPage();
+        await other.goto('./#log');
+        await other.locator('#timeline-list [data-del="a"]').click();
+        await confirmYes(other);
+        await expect.poll(async () => (await stored(page)).checkins.map((c) => c.id)).toEqual(['b']);
+        await settle(page);
+        await page.locator('#cf-yes').click();
+        await expect(toast(page)).toContainText('không còn trong nhật ký');
+        expect((await stored(page)).checkins.map((c) => c.id)).toEqual(['b']);
+    });
+
+    test('check-in sheet: another tab starts a new journey before saving → not saved into the new one', async ({ page, context }) => {
+        await openWith(page, '#journey', activeState());
+        await openCheckinBtn(page).click();
+        await fillCheckin(page);
+        const other = await context.newPage();
+        await other.goto('./#log');
+        await other.locator('[data-action="wipe"]').click();
+        await confirmYes(other);
+        await other.locator('#setup-form input[name="hardest"]').first().check({ force: true });
+        await other.locator('#setup-form button[type="submit"]').click();
+        await expect(other).toHaveURL(/#journey$/);
+        await page.locator('#ci-submit').click();
+        await expect(toast(page)).toContainText('Hành trình đã thay đổi');
+        const s = await stored(page);
+        expect(s.challenge.id).not.toBe('c1');
+        expect(s.checkins).toHaveLength(0);
     });
 
     test('end early: the 24 hours run out before "yes" → recorded as completed, not ended early', async ({ page }) => {

@@ -31,24 +31,32 @@ export async function signOut() { set(null); }
 `;
 const CONFIG = "window.OT_FIREBASE = { apiKey: 'test', authDomain: 'demo.firebaseapp.com', projectId: 'demo', appId: '1' };";
 
-/** In-memory Firestore: one document per uid. */
+/** In-memory Firestore: one document per uid, with updateTime and write preconditions. */
 function fakeFirestore() {
-    const docs = new Map();
+    const docs = new Map(), times = new Map();
+    let clock = 0;
+    const fail = (route, cors, status, code) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: { status: code } }) });
     const handler = async (route) => {
         const req = route.request();
-        const uid = decodeURIComponent(new URL(req.url()).pathname.split('/').pop());
+        const url = new URL(req.url());
+        const uid = decodeURIComponent(url.pathname.split('/').pop());
         const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PATCH, OPTIONS' };
         if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
         if (req.headers().authorization !== 'Bearer token-' + uid) return route.fulfill({ status: 403, headers: cors, body: '{}' });
         if (req.method() === 'GET') {
             const d = docs.get(uid);
-            return d ? route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ fields: d }) }) : route.fulfill({ status: 404, headers: cors, body: '{}' });
+            return d ? route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ fields: d, updateTime: times.get(uid) }) }) : route.fulfill({ status: 404, headers: cors, body: '{}' });
         }
+        const at = url.searchParams.get('currentDocument.updateTime'), exists = url.searchParams.get('currentDocument.exists');
+        if (exists === 'false' && docs.has(uid)) return fail(route, cors, 409, 'ALREADY_EXISTS');
+        if (at && times.get(uid) !== at) return fail(route, cors, 400, 'FAILED_PRECONDITION');
         docs.set(uid, JSON.parse(req.postData()).fields);
+        times.set(uid, `2026-01-01T00:00:00.${String(++clock).padStart(6, '0')}Z`);
         return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{}' });
     };
     const data = (uid) => { const d = docs.get(uid); return d ? JSON.parse(d.data.stringValue) : null; };
-    return { handler, data, docs };
+    const seed = (uid, v) => { docs.set(uid, { data: { stringValue: JSON.stringify(v) }, updatedAt: { integerValue: String(v.updatedAt) } }); times.set(uid, `2025-01-01T00:00:00.${String(++clock).padStart(6, '0')}Z`); };
+    return { handler, data, docs, seed };
 }
 
 async function withFirebase(context, fs) {
@@ -121,7 +129,7 @@ test('signing in merges: a journey from the account and one from this device are
     const fs = fakeFirestore();
     const remote = { ...doneState({ startAt: Date.now() - 5 * 24 * H }), history: [], updatedAt: Date.now() - 1000 };
     remote.challenge.id = 'from-account';
-    fs.docs.set('e-minh', { data: { stringValue: JSON.stringify(remote) }, updatedAt: { integerValue: String(remote.updatedAt) } });
+    fs.seed('e-minh', remote);
     await withFirebase(context, fs);
     await openWith(page, '#welcome', { ...activeState(), updatedAt: Date.now() });
 
@@ -207,7 +215,7 @@ test('a first sync that failed is done in full on the next try, with the changes
     const fs = fakeFirestore();
     const remote = { ...doneState({ startAt: Date.now() - 5 * 24 * H }), history: [], updatedAt: Date.now() - 1000 };
     remote.challenge.id = 'from-account';
-    fs.docs.set('g-lan', { data: { stringValue: JSON.stringify(remote) }, updatedAt: { integerValue: String(remote.updatedAt) } });
+    fs.seed('g-lan', remote);
     await withFirebase(context, fs);
     let offline = true;
     await context.route('https://firestore.googleapis.com/**', (r) => (offline ? r.abort() : fs.handler(r)));
@@ -221,6 +229,90 @@ test('a first sync that failed is done in full on the next try, with the changes
     await expect.poll(() => fs.data('g-lan').challenge.id).toBe('c1');
     expect(fs.data('g-lan').checkins.map((c) => c.id)).toEqual(['k1']);
     expect(fs.data('g-lan').history.map((h) => h.challenge.id)).toEqual(['from-account']);
+});
+
+test('a reply that arrives after signing out does not put the journal back', async ({ page, context }) => {
+    const fs = fakeFirestore();
+    await withFirebase(context, fs);
+    const held = [];
+    let hold = false;
+    await context.route('https://firestore.googleapis.com/**', (r) => (hold && r.request().method() === 'GET' ? held.push(r) : fs.handler(r)));
+    await openWith(page, '#log', activeState({ checkins: [checkin({ id: 'k1', note: 'riêng tư' })] }));
+    await openAccount(page);
+    await page.locator('#ac-google').click();
+    await expect.poll(() => fs.data('g-lan') && fs.data('g-lan').checkins.length).toBe(1);
+
+    await openAccount(page);
+    await page.locator('#ac-signout').click();
+    await page.waitForSelector('#dlg-confirm[open]', { state: 'attached' });
+    // while "Đăng xuất?" is open, a read of the account starts and its reply is held back
+    hold = true;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => held.length).toBe(1);
+    await settle(page);
+    await page.locator('#cf-yes').click();
+    await expect(page.locator('html')).not.toHaveClass(/signed-in/);
+    expect(await stored(page)).toBeNull();
+
+    hold = false;
+    await Promise.all(held.map((r) => fs.handler(r)));
+    await page.waitForTimeout(500);
+    expect(await stored(page)).toBeNull();
+    expect(await page.evaluate((k) => localStorage.getItem(k + ':owner'), KEY)).toBeNull();
+});
+
+test('a device that was offline does not overwrite what another device did meanwhile', async ({ page, context, browser }) => {
+    const fs = fakeFirestore();
+    await withFirebase(context, fs);
+    await openWith(page, '#journey', activeState({ checkins: [checkin({ id: 'k1' })] }));
+    await openAccount(page);
+    await page.locator('#ac-google').click();
+    await expect.poll(() => fs.data('g-lan') && fs.data('g-lan').checkins.length).toBe(1);
+
+    // device 2 signs in, then loses the connection and records a check-in
+    const ctx2 = await browser.newContext({ serviceWorkers: 'block' });
+    await withFirebase(ctx2, fs);
+    let offline = false;
+    await ctx2.route('https://firestore.googleapis.com/**', (r) => (offline ? r.abort() : fs.handler(r)));
+    const p2 = await ctx2.newPage();
+    await openWith(p2, '#journey');
+    await openAccount(p2);
+    await p2.locator('#ac-google').click();
+    await expect.poll(async () => (await stored(p2)) && (await stored(p2)).checkins.length).toBe(1);
+    offline = true;
+    await p2.locator('[data-action="open-checkin"]:visible').first().click();
+    await fillCheckin(p2);
+    await p2.locator('#ci-submit').click();
+    await expect(p2.locator('html')).toHaveClass(/sync-error/);
+
+    // meanwhile device 1 records one too: device 2 coming back keeps both
+    await page.locator('[data-action="open-checkin"]:visible').first().click();
+    await fillCheckin(page);
+    await page.locator('#ci-submit').click();
+    await expect.poll(() => fs.data('g-lan').checkins.length).toBe(2);
+    offline = false;
+    await p2.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => fs.data('g-lan').checkins.length).toBe(3);
+    await expect.poll(async () => (await stored(p2)).checkins.length).toBe(3);
+
+    // device 2 offline again with a change; device 1 deletes everything: the deletion stays
+    offline = true;
+    await p2.locator('[data-action="open-checkin"]:visible').first().click();
+    await fillCheckin(p2);
+    await p2.locator('#ci-submit').click();
+    await expect(p2.locator('html')).toHaveClass(/sync-error/);
+    await page.goto('./#log');
+    await page.locator('[data-action="wipe"]').click();
+    await confirmYes(page);
+    await expect.poll(() => fs.data('g-lan').challenge).toBeNull();
+    offline = false;
+    await p2.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(async () => (await stored(p2)).challenge).toBeNull();
+    await p2.waitForTimeout(500);
+    expect(fs.data('g-lan').challenge).toBeNull();
+    expect(fs.data('g-lan').checkins).toHaveLength(0);
+    expect(Number.isFinite(fs.data('g-lan').wipedAt)).toBe(true);
+    await ctx2.close();
 });
 
 test('creating an account with a short password shows the reason', async ({ page, context }) => {

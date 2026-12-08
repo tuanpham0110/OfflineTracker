@@ -514,9 +514,9 @@
         if (!await UI.confirm('Xóa hành trình này khỏi lịch sử?', `Hành trình bắt đầu lúc ${fmt.dateTime(j.challenge.startAt)}, cùng các check-in và phần tự phản tư, sẽ bị xóa khỏi thiết bị này.`, 'Xóa')) return;
         const idx = state.history.indexOf(j);
         if (idx < 0) return;
-        OT.forget(state, id); persist(); renderAll();
+        OT.forget(state, id, now()); persist(); renderAll();
         UI.toast('Đã xóa một hành trình khỏi lịch sử.', { action: { label: 'Hoàn tác', run: () => {
-            if (!state.history.some((h) => h.challenge.id === id)) { state.history.splice(Math.min(idx, state.history.length), 0, j); persist(); renderAll(); }
+            if (!state.history.some((h) => h.challenge.id === id)) { OT.unforget(state, j, idx, now()); persist(); renderAll(); }
             UI.toast('Đã khôi phục hành trình.');
         } } });
     });
@@ -592,6 +592,7 @@
         return { lo: Math.floor(c.startAt / 60000) * 60000, hi: Math.min(OT.endOf(c), now()) };
     }
     let saving = false, editingOrigInput = '';
+    let formCid = null; // the journey the open sheet belongs to: its check-in is never saved into another one
     function openCheckin(id) {
         if (saving) return; // the sheet is still closing after a save
         const st = status();
@@ -607,6 +608,7 @@
         $$('.field', f).forEach((fs) => UI.markField(fs, false));
         UI.errorSummary($('#ci-errors'), []);
         editingId = e ? id : null;
+        formCid = state.challenge && state.challenge.id;
         $('#ci-title').textContent = e ? 'Chỉnh sửa check-in' : 'Ghi nhận một lần thôi thúc';
         $('#ci-sub').textContent = e ? `Ghi lúc ${fmt.dateTime(e.ts)}` : `Thời điểm: ${fmt.dateTime(now())} (tự động lưu)`;
         $('#ci-ts-wrap').hidden = !e;
@@ -665,7 +667,8 @@
         const dlg = $('#dlg-checkin'), btn = $('#ci-submit');
         saving = true; btn.disabled = true;
         try {
-            const st = status();
+            const moved = !state.challenge || state.challenge.id !== formCid;
+            const st = moved ? 'none' : status();
             if (!editingId && st !== 'active') {
                 // the journey ended (or was removed in another tab) while the sheet was open
                 const closing = UI.closeDialog(dlg);
@@ -676,7 +679,9 @@
                     go('summary');
                 } else {
                     renderAll();
-                    UI.toast(st === 'done' ? 'Hành trình đã kết thúc nên lần ghi nhận này không được lưu.' : 'Hiện không có hành trình nào đang diễn ra nên lần ghi nhận này không được lưu.', { type: 'info' });
+                    UI.toast(st === 'done' ? 'Hành trình đã kết thúc nên lần ghi nhận này không được lưu.'
+                        : moved && state.challenge ? 'Hành trình đã thay đổi (có thể ở tab hoặc thiết bị khác) nên lần ghi nhận này không được lưu.'
+                            : 'Hiện không có hành trình nào đang diễn ra nên lần ghi nhận này không được lưu.', { type: 'info' });
                 }
                 await closing;
                 return;
@@ -684,7 +689,7 @@
             const note = $('#ci-note').value.trim().slice(0, 500);
             const wasEditing = !!editingId, editedId = editingId;
             if (wasEditing) {
-                const it = state.checkins.find((x) => x.id === editingId);
+                const it = moved ? null : state.checkins.find((x) => x.id === editingId);
                 if (!it) {
                     const closing = UI.closeDialog(dlg); renderAll();
                     UI.toast('Bản ghi này không còn trong nhật ký (có thể đã bị xóa ở tab khác).', { type: 'error' });
@@ -750,17 +755,21 @@
     $('#dt-edit').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); openCheckin(id); });
     $('#dt-delete').addEventListener('click', async () => { const id = detailId; await UI.closeDialog($('#dlg-detail')); removeEntry(id); });
     async function removeEntry(id) {
-        const idx = state.checkins.findIndex((x) => x.id === id); if (idx < 0) return;
-        const e = state.checkins[idx];
-        if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
+        const e0 = state.checkins.find((x) => x.id === id); if (!e0) return;
         const cid = state.challenge && state.challenge.id;
+        if (!await UI.confirm('Xóa check-in này?', `Bản ghi lúc ${fmt.dateTime(e0.ts)} sẽ bị xóa khỏi nhật ký.`, 'Xóa')) return;
+        // another tab or device may have changed the journal while the dialog was open:
+        // look the entry up again by id, in the same journey
+        const idx = state.challenge && state.challenge.id === cid ? state.checkins.findIndex((x) => x.id === id) : -1;
+        if (idx < 0) { renderAll(); UI.toast('Bản ghi này không còn trong nhật ký (có thể đã bị xóa ở tab khác).', { type: 'info' }); return; }
+        const e = state.checkins[idx];
         const next = neighbourOf(id);
-        state.checkins.splice(idx, 1); persist(); renderAll();
+        state.checkins.splice(idx, 1); OT.markDeleted(state, id, now()); persist(); renderAll();
         focusEntry(null, next);
         UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => {
             // only restore into the same journey (not one started or wiped in the meantime)
             if (!state.challenge || state.challenge.id !== cid) { UI.toast('Không thể hoàn tác vì hành trình đã thay đổi.', { type: 'info' }); return; }
-            if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); persist(); renderAll(); }
+            if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); OT.markRestored(state, e.id, now()); persist(); renderAll(); }
             focusEntry(e.id, null, true); // the toast button that had focus is being hidden
             UI.toast('Đã khôi phục bản ghi.');
         } } });
@@ -770,10 +779,12 @@
     let busy = false;
     async function doExport(kind, btn) {
         if (busy) return;
-        if (!state.challenge) { UI.toast('Chưa có hành trình nào để xuất.', { type: 'info' }); return; }
+        // the JSON backup also holds history, so it only needs something to back up
+        const has = state.challenge || (kind === 'json' && state.history.length);
+        if (!has) { UI.toast('Chưa có hành trình nào để xuất.', { type: 'info' }); return; }
         busy = true;
         UI.setLoading(btn, true, kind === 'png' ? 'Đang tạo ảnh...' : kind === 'pdf' ? 'Đang tạo PDF...' : 'Đang chuẩn bị...');
-        const stamp = fmt.dayKey(state.challenge.startAt);
+        const stamp = fmt.dayKey(state.challenge ? state.challenge.startAt : now());
         try {
             if (kind === 'json') await saveFile(`offline-tracker-${stamp}.json`, OT.exporter.journalJSON(state), 'dữ liệu JSON');
             else if (kind === 'pdf') await saveFile(`offline-tracker-nhat-ky-${stamp}.pdf`, await OT.exporter.journalPDF(state), 'nhật ký PDF');

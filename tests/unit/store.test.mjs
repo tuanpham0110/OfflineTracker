@@ -238,10 +238,64 @@ describe('merge (signing in on a device that already has data)', () => {
 
     test('a journey started after the wipe is kept, even on the side that missed it', () => {
         const wipedAt = 50 * H;
-        const local = st({ challenge: challenge({ id: 'new', startAt: 70 * H, endAt: 94 * H, createdAt: 70 * H }), history: [past('a', 0), { ...past('b', 60 * H), archivedAt: 65 * H }], updatedAt: 70 * H });
+        const local = st({ challenge: challenge({ id: 'new', startAt: 70 * H, endAt: 94 * H, createdAt: 70 * H }), history: [past('a', 0), { ...past('b', 60 * H), archivedAt: 65 * H, challenge: challenge({ id: 'b', startAt: 60 * H, endAt: 84 * H, createdAt: 60 * H }) }], updatedAt: 70 * H });
         const m = OT.merge(local, st({ updatedAt: wipedAt, wipedAt }), 80 * H);
         assert.equal(m.challenge.id, 'new');
         assert.deepEqual(m.history.map((h) => h.challenge.id), ['b']);
+    });
+
+    test('an old journey archived after the wipe, on a device that missed it, does not come back', () => {
+        const wipedAt = 50 * H;
+        const late = { ...past('old', 0), archivedAt: 60 * H }; // created at 1000 ms, archived after the wipe
+        const local = st({ history: [late], updatedAt: 60 * H });
+        const m = OT.merge(local, st({ updatedAt: wipedAt, wipedAt }), 70 * H);
+        assert.deepEqual(m.history, []);
+    });
+
+    test('a journey removed from history on one side is not brought back by the other', () => {
+        const a = st({ history: [past('x', 0), past('y', 30 * H)], updatedAt: 10 });
+        const b = OT.sanitize(JSON.parse(JSON.stringify(a)));
+        OT.forget(b, 'x', 20);
+        b.updatedAt = 20;
+        assert.ok(b.deleted.x > 0);
+        for (const m of [OT.merge(a, b, 40 * H), OT.merge(b, a, 40 * H)]) {
+            assert.deepEqual(m.history.map((h) => h.challenge.id), ['y']);
+            assert.equal(m.deleted.x, 20, 'the mark travels with the data');
+        }
+        // the older side changed later (e.g. a new check-in offline): still removed
+        assert.deepEqual(OT.merge({ ...a, updatedAt: 99 }, b, 40 * H).history.map((h) => h.challenge.id), ['y']);
+    });
+
+    test('"Hoàn tác" after removing a journey wins over the older removal', () => {
+        const d = st({ history: [past('x', 0)], updatedAt: 10 });
+        const removed = OT.sanitize(JSON.parse(JSON.stringify(d)));
+        const j = OT.forget(removed, 'x', 20);
+        const restored = OT.sanitize(JSON.parse(JSON.stringify(removed)));
+        OT.unforget(restored, j, 0, 30);
+        assert.deepEqual(restored.history.map((h) => h.challenge.id), ['x']);
+        assert.deepEqual(OT.merge(removed, { ...restored, updatedAt: 30 }, 40 * H).history.map((h) => h.challenge.id), ['x']);
+        assert.deepEqual(OT.merge({ ...restored, updatedAt: 30 }, removed, 40 * H).history.map((h) => h.challenge.id), ['x']);
+    });
+
+    test('same journey changed on both sides: check-ins from both, the later edit of each, deletions kept', () => {
+        const base = { challenge: challenge({ id: 'X' }), checkins: [checkin({ id: 'k1' }), checkin({ id: 'k2' }), checkin({ id: 'k3' })] };
+        const a = st({ ...base, checkins: [...base.checkins, checkin({ id: 'a1', ts: 6000, createdAt: 6000 })], updatedAt: 10 });
+        a.checkins[0] = { ...a.checkins[0], note: 'sửa ở A', updatedAt: 9000 };
+        const b = st({ ...base, checkins: [checkin({ id: 'k1', note: 'sửa ở B', updatedAt: 7000 }), checkin({ id: 'k3' }), checkin({ id: 'b1', ts: 7000, createdAt: 7000 })], updatedAt: 20 });
+        OT.markDeleted(b, 'k2', 15);
+        for (const m of [OT.merge(a, b, 2 * H), OT.merge(b, a, 2 * H)]) {
+            assert.deepEqual(m.checkins.map((c) => c.id).sort(), ['a1', 'b1', 'k1', 'k3']);
+            assert.equal(m.checkins.find((c) => c.id === 'k1').note, 'sửa ở A', 'the later edit wins');
+        }
+    });
+
+    test('deletion marks: only finite non-zero times are kept, newest first, capped', () => {
+        const many = {};
+        for (let i = 1; i <= 600; i++) many['id' + i] = i;
+        const d = OT.sanitize({ deleted: { ...many, bad: 'x', nan: NaN, zero: 0 } });
+        assert.equal(Object.keys(d.deleted).length, 500);
+        assert.ok(!('bad' in d.deleted) && !('zero' in d.deleted) && !('id1' in d.deleted) && 'id600' in d.deleted);
+        assert.equal(OT.sanitize({ deleted: [] }).deleted, undefined);
     });
 
     test('archive keeps the wipe mark', () => {
