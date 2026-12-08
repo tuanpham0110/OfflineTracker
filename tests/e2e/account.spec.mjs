@@ -119,7 +119,7 @@ test('sign in with Google: device data goes to the account and back on a second 
     await confirmYes(p2);
     await expect.poll(() => fs.data('g-lan').history.length).toBe(1);
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect.poll(async () => (await stored(page)).history.length).toBe(1);
+    await expect.poll(async () => (await stored(page))?.history?.length).toBe(1);
     await page.goto('./#history');
     await expect(page.locator('#history-list [data-hist]')).toHaveCount(1);
     await ctx2.close();
@@ -142,7 +142,7 @@ test('signing in merges: a journey from the account and one from this device are
     await page.locator('#ac-submit').click();
     await expect(page.locator('html')).toHaveClass(/signed-in/);
 
-    await expect.poll(async () => (await stored(page)).history.map((h) => h.challenge.id)).toEqual(['from-account']);
+    await expect.poll(async () => (await stored(page))?.history?.map((h) => h.challenge.id)).toEqual(['from-account']);
     expect((await stored(page)).challenge.id).toBe('c1'); // this device changed last: its journey stays current
     expect(fs.data('e-minh').history.map((h) => h.challenge.id)).toEqual(['from-account']);
 });
@@ -194,7 +194,7 @@ test('"Xóa toàn bộ" empties the account, reaches the other device and is not
 
     // device 2 takes the empty copy when its tab is shown again
     await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect.poll(async () => (await stored(p2)).challenge).toBeNull();
+    await expect.poll(async () => (await stored(p2))?.challenge).toBeNull();
     expect((await stored(p2)).checkins).toHaveLength(0);
 
     // a third device that still holds the old journal signs in: the old journal does not come back
@@ -205,7 +205,7 @@ test('"Xóa toàn bộ" empties the account, reaches the other device and is not
     await openAccount(p3);
     await p3.locator('#ac-google').click();
     await expect(p3.locator('html')).toHaveClass(/signed-in/);
-    await expect.poll(async () => (await stored(p3)).challenge).toBeNull();
+    await expect.poll(async () => (await stored(p3))?.challenge).toBeNull();
     expect(fs.data('g-lan').challenge).toBeNull();
     expect(fs.data('g-lan').history).toHaveLength(0);
     await ctx2.close(); await ctx3.close();
@@ -293,7 +293,7 @@ test('a device that was offline does not overwrite what another device did meanw
     offline = false;
     await p2.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect.poll(() => fs.data('g-lan').checkins.length).toBe(3);
-    await expect.poll(async () => (await stored(p2)).checkins.length).toBe(3);
+    await expect.poll(async () => (await stored(p2))?.checkins.length).toBe(3);
 
     // device 2 offline again with a change; device 1 deletes everything: the deletion stays
     offline = true;
@@ -307,7 +307,7 @@ test('a device that was offline does not overwrite what another device did meanw
     await expect.poll(() => fs.data('g-lan').challenge).toBeNull();
     offline = false;
     await p2.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect.poll(async () => (await stored(p2)).challenge).toBeNull();
+    await expect.poll(async () => (await stored(p2))?.challenge).toBeNull();
     await p2.waitForTimeout(500);
     expect(fs.data('g-lan').challenge).toBeNull();
     expect(fs.data('g-lan').checkins).toHaveLength(0);
@@ -342,7 +342,7 @@ test('a write refused because another device wrote first does not undo what that
     await expect.poll(() => fs.data('g-lan').checkins.length).toBe(2);
     expect(beforePatch).toBeNull(); // the first write was refused and done again
     expect(fs.data('g-lan').challenge.endedAt).toBe(ended);
-    await expect.poll(async () => (await stored(page)).challenge.endedAt).toBe(ended);
+    await expect.poll(async () => (await stored(page))?.challenge?.endedAt).toBe(ended);
 });
 
 test('creating an account with a short password shows the reason', async ({ page, context }) => {
