@@ -178,6 +178,64 @@ describe('history', () => {
     });
 });
 
+describe('merge (signing in on a device that already has data)', () => {
+    const OT = loadOT(['store']);
+    const st = (over) => OT.sanitize({ ...OT.blank(), ...over });
+    const past = (id, startAt) => ({ challenge: challenge({ id, startAt, endAt: startAt + 24 * H }), checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' }, archivedAt: startAt + 24 * H });
+
+    test('the side changed last gives the current journey; history is the union', () => {
+        const local = st({ challenge: challenge({ id: 'L', startAt: 100 * H, endAt: 124 * H }), checkins: [checkin({ id: 'l1' })], history: [past('a', 0), past('b', 30 * H)], updatedAt: 10 });
+        const remote = st({ challenge: challenge({ id: 'R', startAt: 200 * H, endAt: 224 * H }), checkins: [checkin({ id: 'r1' })], history: [past('b', 30 * H), past('c', 60 * H)], updatedAt: 20 });
+        const m = OT.merge(local, remote, 210 * H);
+        assert.equal(m.challenge.id, 'R');
+        assert.deepEqual(m.checkins.map((c) => c.id), ['r1']);
+        assert.deepEqual(m.history.map((h) => h.challenge.id), ['L', 'c', 'b', 'a']);
+        assert.deepEqual(m.history[0].checkins.map((c) => c.id), ['l1'], 'the losing journey keeps its check-ins');
+        assert.equal(m.updatedAt, 20);
+        assert.equal(local.challenge.id, 'L', 'inputs unchanged');
+    });
+
+    test('same journey on both sides: the newer copy wins, no duplicate', () => {
+        const local = st({ challenge: challenge({ id: 'X' }), checkins: [checkin({ id: 'old' })], updatedAt: 5 });
+        const remote = st({ challenge: challenge({ id: 'X' }), checkins: [checkin({ id: 'old' }), checkin({ id: 'new' })], updatedAt: 9 });
+        const m = OT.merge(local, remote, 2 * H);
+        assert.equal(m.checkins.length, 2);
+        assert.deepEqual(m.history, []);
+    });
+
+    test('empty account: the device data is kept as is', () => {
+        const local = st({ challenge: challenge(), history: [past('a', 0)], updatedAt: 5 });
+        const m = OT.merge(local, OT.blank(), 2 * H);
+        assert.equal(m.challenge.id, 'c1');
+        assert.equal(m.history.length, 1);
+    });
+
+    test('a journey archived on one side is not brought back as current by the other', () => {
+        const local = st({ challenge: challenge({ id: 'X' }), updatedAt: 5 });
+        const remote = st({ history: [past('X', 1000)], updatedAt: 9 });
+        const m = OT.merge(local, remote, 30 * H);
+        assert.equal(m.challenge, null);
+        assert.deepEqual(m.history.map((h) => h.challenge.id), ['X']);
+    });
+
+    test('a scheduled journey that never started is not put into history', () => {
+        const local = st({ challenge: challenge({ id: 'S', startAt: 100 * H, endAt: 124 * H }), updatedAt: 5 });
+        const remote = st({ challenge: challenge({ id: 'R' }), updatedAt: 9 });
+        assert.deepEqual(OT.merge(local, remote, 2 * H).history, []);
+    });
+
+    test('save() stamps updatedAt unless asked to keep it', () => {
+        const ls = memoryStorage();
+        const O = loadOT(['store'], { localStorage: ls });
+        const d = O.blank();
+        O.save(d);
+        assert.ok(Number.isFinite(O.load().updatedAt));
+        const r = { ...O.blank(), updatedAt: 42 };
+        O.save(r, true);
+        assert.equal(O.load().updatedAt, 42);
+    });
+});
+
 describe('load / save with broken or blocked storage', () => {
     test('round trip', () => {
         const ls = memoryStorage();

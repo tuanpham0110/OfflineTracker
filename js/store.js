@@ -101,6 +101,8 @@
             }
             b.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
         }
+        // when this state was last changed (set by save()); used to sync with an account
+        if (d && typeof d === 'object' && Number.isFinite(d.updatedAt)) b.updatedAt = d.updatedAt;
         return b;
     }
 
@@ -176,7 +178,9 @@
         try { return window.localStorage.getItem(corrupted.backupKey); } catch (e) { return null; }
     }
 
-    function save(data) {
+    // keepStamp: data that came from the account keeps its own updatedAt
+    function save(data, keepStamp) {
+        if (!keepStamp || !Number.isFinite(data.updatedAt)) data.updatedAt = Date.now();
         memory = data;
         if (readOnly) return false;
         try {
@@ -222,20 +226,51 @@
     function archive(data, now) {
         const next = blank();
         next.history = (data.history || []).slice();
-        const c = data.challenge;
-        if (c && now >= c.startAt && !next.history.some((h) => h.challenge.id === c.id)) {
-            const challenge = { ...c, summarySeen: true };
-            if (!challenge.endedAt && now < challenge.endAt) challenge.endedAt = now;
-            next.history.unshift({
-                challenge,
-                checkins: (data.checkins || []).map((x) => ({ ...x })),
-                reflection: { ...blank().reflection, ...(data.reflection || {}) },
-                archivedAt: now,
-            });
-            next.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
-            next.history.length = Math.min(next.history.length, HISTORY_MAX);
+        const e = historyEntry(data, now);
+        if (e && !next.history.some((h) => h.challenge.id === e.challenge.id)) {
+            next.history.unshift(e);
+            tidyHistory(next.history);
         }
         return next;
+    }
+    // The history entry for the current journey of `data`, or null if it never started.
+    function historyEntry(data, now) {
+        const c = data.challenge;
+        if (!c || now < c.startAt) return null;
+        const challenge = { ...c, summarySeen: true };
+        if (!challenge.endedAt && now < challenge.endAt) challenge.endedAt = now;
+        return {
+            challenge,
+            checkins: (data.checkins || []).map((x) => ({ ...x })),
+            reflection: { ...blank().reflection, ...(data.reflection || {}) },
+            archivedAt: now,
+        };
+    }
+    function tidyHistory(list) {
+        list.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+        list.length = Math.min(list.length, HISTORY_MAX);
+    }
+
+    // Combines the data on this device with the data in the account, when signing in.
+    // The side changed last gives the current journey; history is the union of both. A current
+    // journey that loses (a different journey started on the other side) goes into history.
+    // Both inputs must be sanitized; neither is changed.
+    function merge(local, remote, now) {
+        const lt = local.updatedAt || 0, rt = remote.updatedAt || 0;
+        const win = rt > lt ? remote : local, lose = win === local ? remote : local;
+        const out = sanitize(JSON.parse(JSON.stringify(win)));
+        const has = (id) => out.history.some((h) => h.challenge.id === id);
+        for (const h of lose.history) if (!has(h.challenge.id)) out.history.push(JSON.parse(JSON.stringify(h)));
+        const lc = lose.challenge;
+        if (lc && !(out.challenge && out.challenge.id === lc.id) && !has(lc.id)) {
+            const e = historyEntry(lose, now);
+            if (e) out.history.push(e);
+        }
+        // the winning side still runs a journey the other side had already archived: it stays current
+        if (out.challenge) out.history = out.history.filter((h) => h.challenge.id !== out.challenge.id);
+        tidyHistory(out.history);
+        out.updatedAt = Math.max(lt, rt);
+        return out;
     }
 
     // Removes one past journey from history; returns it (or null).
@@ -287,7 +322,7 @@
 
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
-        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
+        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, merge, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },
