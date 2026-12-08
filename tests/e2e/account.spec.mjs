@@ -159,6 +159,70 @@ test('sign out removes the journal from this device, not from the account', asyn
     await expect(page.locator('#log-stats .empty')).toBeVisible();
 });
 
+test('"Xóa toàn bộ" empties the account, reaches the other device and is not undone by signing in again', async ({ page, context, browser }) => {
+    const fs = fakeFirestore();
+    await withFirebase(context, fs);
+    await openWith(page, '#log', activeState({ checkins: [checkin({ id: 'k1' })] }));
+    await openAccount(page);
+    await page.locator('#ac-google').click();
+    await expect.poll(() => fs.data('g-lan') && fs.data('g-lan').checkins.length).toBe(1);
+
+    // second device, signed in with the same data
+    const ctx2 = await browser.newContext({ serviceWorkers: 'block' });
+    await withFirebase(ctx2, fs);
+    const p2 = await ctx2.newPage();
+    await openWith(p2, '#log');
+    await openAccount(p2);
+    await p2.locator('#ac-google').click();
+    await expect.poll(async () => (await stored(p2)) && (await stored(p2)).checkins.length).toBe(1);
+
+    // device 1 deletes everything
+    await page.goto('./#log');
+    await page.locator('[data-action="wipe"]').click();
+    await confirmYes(page);
+    await expect.poll(() => fs.data('g-lan').challenge).toBeNull();
+    expect(fs.data('g-lan').checkins).toHaveLength(0);
+    expect(Number.isFinite(fs.data('g-lan').updatedAt)).toBe(true);
+
+    // device 2 takes the empty copy when its tab is shown again
+    await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(async () => (await stored(p2)).challenge).toBeNull();
+    expect((await stored(p2)).checkins).toHaveLength(0);
+
+    // a third device that still holds the old journal signs in: the old journal does not come back
+    const ctx3 = await browser.newContext({ serviceWorkers: 'block' });
+    await withFirebase(ctx3, fs);
+    const p3 = await ctx3.newPage();
+    await openWith(p3, '#log', { ...activeState({ checkins: [checkin({ id: 'k1' })] }), updatedAt: Date.now() - 60000 });
+    await openAccount(p3);
+    await p3.locator('#ac-google').click();
+    await expect(p3.locator('html')).toHaveClass(/signed-in/);
+    await expect.poll(async () => (await stored(p3)).challenge).toBeNull();
+    expect(fs.data('g-lan').challenge).toBeNull();
+    expect(fs.data('g-lan').history).toHaveLength(0);
+    await ctx2.close(); await ctx3.close();
+});
+
+test('a first sync that failed is done in full on the next try, with the changes from this device', async ({ page, context }) => {
+    const fs = fakeFirestore();
+    const remote = { ...doneState({ startAt: Date.now() - 5 * 24 * H }), history: [], updatedAt: Date.now() - 1000 };
+    remote.challenge.id = 'from-account';
+    fs.docs.set('g-lan', { data: { stringValue: JSON.stringify(remote) }, updatedAt: { integerValue: String(remote.updatedAt) } });
+    await withFirebase(context, fs);
+    let offline = true;
+    await context.route('https://firestore.googleapis.com/**', (r) => (offline ? r.abort() : fs.handler(r)));
+    await openWith(page, '#log', { ...activeState({ checkins: [checkin({ id: 'k1' })] }), updatedAt: Date.now() });
+    await openAccount(page);
+    await page.locator('#ac-google').click();
+    await expect(page.locator('#toast-text')).toContainText('chưa đồng bộ được');
+
+    offline = false;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => fs.data('g-lan').challenge.id).toBe('c1');
+    expect(fs.data('g-lan').checkins.map((c) => c.id)).toEqual(['k1']);
+    expect(fs.data('g-lan').history.map((h) => h.challenge.id)).toEqual(['from-account']);
+});
+
 test('creating an account with a short password shows the reason', async ({ page, context }) => {
     await withFirebase(context, fakeFirestore());
     await openWith(page, '#welcome');

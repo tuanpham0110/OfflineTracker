@@ -224,6 +224,31 @@ describe('merge (signing in on a device that already has data)', () => {
         assert.deepEqual(OT.merge(local, remote, 2 * H).history, []);
     });
 
+    test('"Xóa toàn bộ" on one side: older data on the other side does not come back', () => {
+        const wipedAt = 50 * H;
+        const old = st({ challenge: challenge({ id: 'old' }), checkins: [checkin()], history: [past('a', 0)], updatedAt: 40 * H });
+        const wiped = st({ updatedAt: wipedAt, wipedAt });
+        for (const m of [OT.merge(old, wiped, 60 * H), OT.merge(wiped, old, 60 * H)]) {
+            assert.equal(m.challenge, null);
+            assert.deepEqual(m.checkins, []);
+            assert.deepEqual(m.history, []);
+            assert.equal(m.wipedAt, wipedAt, 'the mark is kept for the next merge');
+        }
+    });
+
+    test('a journey started after the wipe is kept, even on the side that missed it', () => {
+        const wipedAt = 50 * H;
+        const local = st({ challenge: challenge({ id: 'new', startAt: 70 * H, endAt: 94 * H, createdAt: 70 * H }), history: [past('a', 0), { ...past('b', 60 * H), archivedAt: 65 * H }], updatedAt: 70 * H });
+        const m = OT.merge(local, st({ updatedAt: wipedAt, wipedAt }), 80 * H);
+        assert.equal(m.challenge.id, 'new');
+        assert.deepEqual(m.history.map((h) => h.challenge.id), ['b']);
+    });
+
+    test('archive keeps the wipe mark', () => {
+        const d = st({ challenge: challenge(), updatedAt: 5, wipedAt: 3 });
+        assert.equal(OT.archive(d, 30 * H).wipedAt, 3);
+    });
+
     test('save() stamps updatedAt unless asked to keep it', () => {
         const ls = memoryStorage();
         const O = loadOT(['store'], { localStorage: ls });
@@ -291,6 +316,36 @@ describe('load / save with broken or blocked storage', () => {
         assert.equal(OT.save(d), false);
         assert.deepEqual(OT.load(), d, 'kept in memory for this session');
         assert.doesNotThrow(() => OT.wipe());
+    });
+
+    test('storage full: the unsaved state stays the one read until a save succeeds', () => {
+        let full = false;
+        const ls = memoryStorage({}, { failOn: () => full });
+        const OT = loadOT(['store'], { localStorage: ls });
+        const first = { ...OT.blank(), challenge: challenge() };
+        assert.equal(OT.save(first), true);
+        full = true;
+        const second = { ...OT.blank(), challenge: challenge(), checkins: [checkin()] };
+        assert.equal(OT.save(second), false);
+        assert.equal(OT.load().checkins.length, 1, 'not the older copy still in localStorage');
+        full = false;
+        assert.equal(OT.save(OT.load()), true);
+        assert.equal(JSON.parse(ls.getItem(KEY)).checkins.length, 1);
+    });
+
+    test('another tab removes the data: the copy kept in memory is not read again', () => {
+        const listeners = [];
+        const ls = memoryStorage();
+        const OT = loadOT(['store'], { localStorage: ls, addEventListener: (t, f) => { if (t === 'storage') listeners.push(f); } });
+        OT.save({ ...OT.blank(), challenge: challenge() });
+        delete ls.data[KEY];
+        listeners.forEach((f) => f({ key: KEY, newValue: null }));
+        assert.deepEqual(OT.load(), OT.blank());
+        // same after localStorage.clear() (key null), even with an unsaved change
+        ls.setItem = () => { throw new Error('QuotaExceededError'); };
+        OT.save({ ...OT.blank(), challenge: challenge() });
+        listeners.forEach((f) => f({ key: null, newValue: null }));
+        assert.deepEqual(OT.load(), OT.blank());
     });
 
     test('wipe() removes the data and every backup, nothing else', () => {

@@ -872,8 +872,10 @@
             if (!await UI.confirm('Xóa toàn bộ dữ liệu?', synced
                 ? 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư sẽ bị xóa vĩnh viễn, cả trên thiết bị này lẫn trên tài khoản của bạn. Không thể hoàn tác.'
                 : 'Mọi hành trình, lịch sử, check-in và câu trả lời phản tư lưu trên trình duyệt này sẽ bị xóa vĩnh viễn. Không thể hoàn tác.', 'Xóa toàn bộ')) return;
-            OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm(); updateBanner();
-            document.dispatchEvent(new CustomEvent('ot:saved')); // also empties the account copy
+            OT.wipe(); state = OT.blank(); lastStatus = null; resetSetupForm();
+            // Signed in: save the empty state with the time of the wipe, so the account copy is
+            // emptied, other devices take it as newer, and signing in again cannot bring old data back.
+            if (synced) { state.wipedAt = now(); persist(); } else updateBanner();
             go('welcome'); UI.toast('Đã xóa toàn bộ dữ liệu trên thiết bị này.');
         } else if (a === 'download-backup') {
             const raw = OT.backup();

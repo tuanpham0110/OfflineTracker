@@ -25,7 +25,14 @@ const PUSH_DELAY = 1200, PULL_EVERY = 60000;
 
 let A = null, auth = null, user = null;
 let justSignedIn = false; // set while the user signs in from the dialog: report the first sync
-let dirty = false, pushing = null, pushTimer = null, lastSync = 0, syncState = 'idle';
+let pushing = null, pushTimer = null, lastSync = 0, syncState = 'idle';
+// rev counts the changes saved on this device ("ot:saved"); sentRev is the last one the account
+// holds. Counting (not a true/false flag) keeps a change made while a send is under way pending.
+let rev = 0, sentRev = 0;
+const dirty = () => rev !== sentRev;
+// true until this device and the account have been combined after sign-in (firstSync succeeded):
+// until then nothing is sent, and every retry runs the whole merge again.
+let needMerge = false;
 
 if (cfg && cfg.apiKey && cfg.projectId) start();
 
@@ -83,61 +90,88 @@ async function onUser(u) {
     user = u;
     root.classList.toggle('signed-in', !!u);
     render();
-    if (u && (!was || was.uid !== u.uid)) { const loud = justSignedIn; justSignedIn = false; await firstSync(!loud); }
+    if (u && (!was || was.uid !== u.uid)) { const loud = justSignedIn; justSignedIn = false; needMerge = true; await firstSync(!loud); }
 }
 
 // After signing in (or opening the site while signed in): combine device and account.
+// Returns true once done. On failure needMerge stays set and refresh()/flush() run it again.
 async function firstSync(quiet) {
+    if (pushing) await pushing;
+    if (!user || !needMerge) return !needMerge;
+    const u = user;
     setSync('syncing');
-    try {
-        const remote = await pull();
-        const local = OT.load();
-        const mine = owner();
-        let next;
-        if (mine && mine !== user.uid) next = remote || OT.blank(); // device data belongs to another account
-        else next = remote ? OT.merge(local, remote, Date.now()) : local;
-        if (!remote || !same(next, remote)) {
-            next.updatedAt = Date.now(); // other devices must see that something changed
+    let done;
+    pushing = (async () => {
+        try {
+            const remote = await pull();
+            if (user !== u) return false;
+            const local = OT.load(), r = rev; // read together: r is the change `local` includes
+            const mine = owner();
+            let next;
+            if (mine && mine !== u.uid) next = remote || OT.blank(); // device data belongs to another account
+            else next = remote ? OT.merge(local, remote, Date.now()) : local;
+            const send = !remote || !same(next, remote);
+            if (send) next.updatedAt = Date.now(); // other devices must see that something changed
             OT.save(next, true);
-            await push(next);
-        } else OT.save(next, true);
-        setOwner(user.uid);
-        dirty = false; lastSync = Date.now(); setSync('ok');
-        notifyApp();
-        if (!quiet) UI.toast(`Xin chào${user.displayName ? ', ' + user.displayName : ''}! Nhật ký đã được đồng bộ với tài khoản.`);
-    } catch (e) {
-        console.warn(e);
+            setOwner(u.uid);
+            notifyApp(); // edits made while sending build on the merged data
+            if (send) await push(next);
+            if (user !== u) return false;
+            needMerge = false; sentRev = r; lastSync = Date.now();
+            return true;
+        } catch (e) {
+            console.warn(e);
+            return false;
+        }
+    })();
+    try { done = await pushing; } finally { pushing = null; }
+    if (user !== u) return false;
+    if (!done) {
         setSync('error');
         if (!quiet) UI.toast('Đã đăng nhập nhưng chưa đồng bộ được. Sẽ thử lại khi có mạng.', { type: 'error' });
+        return false;
     }
+    setSync('ok');
+    if (!quiet) UI.toast(`Xin chào${u.displayName ? ', ' + u.displayName : ''}! Nhật ký đã được đồng bộ với tài khoản.`);
+    if (dirty()) schedulePush(); // changed on this device while the merge was being sent
+    return true;
 }
 
+function onSaved() {
+    rev++;
+    schedulePush();
+}
 function schedulePush() {
     if (!user) return;
-    dirty = true;
     setSync('pending');
     clearTimeout(pushTimer);
     pushTimer = setTimeout(flush, PUSH_DELAY);
 }
+// Sends the device data if it changed. Returns true when the account holds every change.
 async function flush() {
     clearTimeout(pushTimer); pushTimer = null;
     if (pushing) await pushing;
-    if (!user || !dirty) return !dirty;
-    dirty = false;
+    if (!user) return !dirty();
+    if (needMerge) return firstSync(true);
+    if (!dirty()) return true;
+    const r = rev, data = OT.load(); // read together: r is the change `data` includes
     setSync('syncing');
-    pushing = push(OT.load())
-        .then(() => { lastSync = Date.now(); setSync('ok'); })
-        .catch((e) => { console.warn(e); dirty = true; setSync('error'); })
+    pushing = push(data)
+        .then(() => { sentRev = Math.max(sentRev, r); lastSync = Date.now(); setSync(dirty() ? 'pending' : 'ok'); })
+        .catch((e) => { console.warn(e); setSync('error'); })
         .finally(() => { pushing = null; });
-    await pushing;
-    return !dirty;
+    await pushing; // a change saved meanwhile has its own timer (onSaved)
+    return !dirty();
 }
 // Reads the account: a copy changed on another device since this one replaces the device data.
 async function refresh() {
     if (!user || document.hidden || syncState === 'syncing') return;
-    if (dirty && !(await flush())) return;
+    if (needMerge) { await firstSync(true); return; }
+    if (dirty() && !(await flush())) return;
+    const r = rev;
     try {
         const remote = await pull();
+        if (rev !== r) return; // changed on this device meanwhile: that change is sent first
         const local = OT.load();
         if (remote && (remote.updatedAt || 0) > (local.updatedAt || 0)) { OT.save(remote, true); notifyApp(); }
         lastSync = Date.now(); setSync('ok');
@@ -201,12 +235,12 @@ async function signedIn() {
 async function signOutFlow() {
     await UI.closeDialog($('#dlg-account'));
     let text = 'Nhật ký vẫn được giữ trên tài khoản. Dữ liệu trên thiết bị này sẽ được xóa để người khác dùng máy không xem được; đăng nhập lại để mở tiếp.';
-    if (dirty || pushing) {
+    if (dirty() || needMerge || pushing) {
         const ok = await flush();
         if (!ok) text = 'Chưa gửi được những thay đổi mới nhất lên tài khoản (có thể do mất mạng). Đăng xuất bây giờ sẽ mất các thay đổi đó trên thiết bị này.';
     }
     if (!await UI.confirm('Đăng xuất?', text, 'Đăng xuất')) return;
-    clearTimeout(pushTimer); dirty = false;
+    clearTimeout(pushTimer); sentRev = rev; needMerge = false;
     await A.signOut(auth);
     OT.wipe(); setOwner(null);
     notifyApp();
@@ -253,9 +287,9 @@ function wire() {
         try { await refresh(); } finally { UI.setLoading(e.currentTarget, false); }
     });
 
-    document.addEventListener('ot:saved', schedulePush);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty) flush(); } else refresh(); });
-    window.addEventListener('online', () => { if (dirty) flush(); else refresh(); });
+    document.addEventListener('ot:saved', onSaved);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (dirty() || needMerge) flush(); } else refresh(); });
+    window.addEventListener('online', () => { if (dirty() || needMerge) flush(); else refresh(); });
     setInterval(refresh, PULL_EVERY);
     setInterval(renderSync, 30000); // "x phút trước"
 }

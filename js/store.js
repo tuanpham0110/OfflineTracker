@@ -75,6 +75,9 @@
     // ---- Storage ----
     const CORRUPT_PREFIX = KEY + ':corrupt:';
     let memory = null;
+    // true while `memory` is newer than what localStorage holds (the last save failed, e.g. storage
+    // full): load() then reads memory, so a failed save never loses this session's changes.
+    let unsaved = false;
     // Set when the saved JSON could not be read: { backupKey, at }. While the backup
     // could not be written, saving is refused so the unreadable original is never overwritten.
     let corrupted = null;
@@ -103,6 +106,8 @@
         }
         // when this state was last changed (set by save()); used to sync with an account
         if (d && typeof d === 'object' && Number.isFinite(d.updatedAt)) b.updatedAt = d.updatedAt;
+        // when "Xóa toàn bộ" last ran on a signed-in device: merge() drops anything older
+        if (d && typeof d === 'object' && Number.isFinite(d.wipedAt)) b.wipedAt = d.wipedAt;
         return b;
     }
 
@@ -143,6 +148,7 @@
     }
 
     function load() {
+        if (unsaved && memory) return memory;
         let raw;
         try {
             raw = window.localStorage.getItem(KEY);
@@ -150,7 +156,7 @@
             // storage blocked (private mode, sandboxed frame, disabled cookies)
             return memory || blank();
         }
-        if (!raw) return memory || blank();
+        if (!raw) return blank();
         let parsed;
         try { parsed = JSON.parse(raw); } catch (e) { return quarantine(raw); }
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return quarantine(raw);
@@ -182,9 +188,11 @@
     function save(data, keepStamp) {
         if (!keepStamp || !Number.isFinite(data.updatedAt)) data.updatedAt = Date.now();
         memory = data;
+        unsaved = true;
         if (readOnly) return false;
         try {
             window.localStorage.setItem(KEY, JSON.stringify(data));
+            unsaved = false;
             return true;
         } catch (e) {
             return false;
@@ -194,6 +202,7 @@
     // "Delete all data" also removes backups of unreadable data.
     function wipe() {
         memory = null;
+        unsaved = false;
         corrupted = null;
         readOnly = false;
         try {
@@ -201,6 +210,14 @@
             ls.removeItem(KEY);
             for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (k && k.startsWith(CORRUPT_PREFIX)) ls.removeItem(k); }
         } catch (e) { /* storage blocked: nothing persisted to remove */ }
+    }
+
+    // Another tab changed or removed the data (key null = localStorage.clear()): what it stored
+    // wins, so the copy kept in memory must not be read again. Registered before app.js's listener.
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('storage', (e) => {
+            if (e.key === KEY || e.key === null) { memory = null; unsaved = false; }
+        });
     }
 
     function probe() {
@@ -225,6 +242,7 @@
     // One still running is closed at `now`, as if it had been ended early.
     function archive(data, now) {
         const next = blank();
+        if (Number.isFinite(data.wipedAt)) next.wipedAt = data.wipedAt;
         next.history = (data.history || []).slice();
         const e = historyEntry(data, now);
         if (e && !next.history.some((h) => h.challenge.id === e.challenge.id)) {
@@ -255,7 +273,11 @@
     // The side changed last gives the current journey; history is the union of both. A current
     // journey that loses (a different journey started on the other side) goes into history.
     // Both inputs must be sanitized; neither is changed.
+    // A side that ran "Xóa toàn bộ" (wipedAt) also removes from the other side every journey
+    // created or archived before it, so a device that missed the wipe cannot bring the data back.
     function merge(local, remote, now) {
+        const wiped = Math.max(local.wipedAt || 0, remote.wipedAt || 0);
+        if (wiped) { local = afterWipe(local, wiped); remote = afterWipe(remote, wiped); }
         const lt = local.updatedAt || 0, rt = remote.updatedAt || 0;
         const win = rt > lt ? remote : local, lose = win === local ? remote : local;
         const out = sanitize(JSON.parse(JSON.stringify(win)));
@@ -270,6 +292,16 @@
         if (out.challenge) out.history = out.history.filter((h) => h.challenge.id !== out.challenge.id);
         tidyHistory(out.history);
         out.updatedAt = Math.max(lt, rt);
+        if (wiped) out.wipedAt = wiped;
+        return out;
+    }
+    // A copy of `d` without what existed before the wipe at `at`.
+    function afterWipe(d, at) {
+        const out = sanitize(JSON.parse(JSON.stringify(d)));
+        out.history = out.history.filter((h) => h.archivedAt > at);
+        if (out.challenge && !(out.challenge.createdAt > at)) {
+            out.challenge = null; out.checkins = []; out.reflection = blank().reflection;
+        }
         return out;
     }
 
