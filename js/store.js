@@ -81,10 +81,31 @@
     let readOnly = false;
 
     function blank() {
-        return { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' } };
+        return { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' }, history: [] };
     }
 
+    // Past journeys kept after "Bắt đầu hành trình mới": newest first, at most HISTORY_MAX.
+    const HISTORY_MAX = 100;
+
     function sanitize(d) {
+        const b = sanitizeJourney(d);
+        if (d && typeof d === 'object' && Array.isArray(d.history)) {
+            const seen = new Set();
+            for (const h of d.history) {
+                if (!h || typeof h !== 'object') continue;
+                const j = sanitizeJourney(h);
+                if (!j.challenge || seen.has(j.challenge.id)) continue;
+                seen.add(j.challenge.id);
+                b.history.push({ challenge: j.challenge, checkins: j.checkins, reflection: j.reflection, archivedAt: Number.isFinite(h.archivedAt) ? h.archivedAt : endOf(j.challenge) });
+                if (b.history.length >= HISTORY_MAX) break;
+            }
+            b.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+        }
+        return b;
+    }
+
+    // challenge + checkins + reflection of one journey (the current one, or one in history)
+    function sanitizeJourney(d) {
         const b = blank();
         if (!d || typeof d !== 'object') return b;
         const c = d.challenge;
@@ -194,6 +215,34 @@
 
     // ---- Derived values ----
     function endOf(c) { return c.endedAt ? Math.min(c.endAt, c.endedAt) : c.endAt; }
+
+    // Moves the current journey into history and returns a state ready for a new one.
+    // A journey that never started (still scheduled) is dropped: there is nothing to look back on.
+    // One still running is closed at `now`, as if it had been ended early.
+    function archive(data, now) {
+        const next = blank();
+        next.history = (data.history || []).slice();
+        const c = data.challenge;
+        if (c && now >= c.startAt && !next.history.some((h) => h.challenge.id === c.id)) {
+            const challenge = { ...c, summarySeen: true };
+            if (!challenge.endedAt && now < challenge.endAt) challenge.endedAt = now;
+            next.history.unshift({
+                challenge,
+                checkins: (data.checkins || []).map((x) => ({ ...x })),
+                reflection: { ...blank().reflection, ...(data.reflection || {}) },
+                archivedAt: now,
+            });
+            next.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+            next.history.length = Math.min(next.history.length, HISTORY_MAX);
+        }
+        return next;
+    }
+
+    // Removes one past journey from history; returns it (or null).
+    function forget(data, id) {
+        const i = (data.history || []).findIndex((h) => h.challenge.id === id);
+        return i < 0 ? null : data.history.splice(i, 1)[0];
+    }
     // Single definition of "ended early", shared by the summary page, the PNG and the PDF.
     function endedEarly(c) { return !!(c && c.endedAt && c.endedAt < c.endAt); }
 
@@ -238,7 +287,7 @@
 
     window.OT = {
         KEY, DAY_MS, PLATFORMS, HARDEST, APPS, CONTEXTS, FEELINGS, CHOICES, REFLECTIONS, ALTERNATIVES, WINDOWS,
-        label, load, save, wipe, probe, uid, blank, sanitize, endOf, endedEarly, status, stats, backup,
+        label, load, save, wipe, probe, uid, blank, sanitize, archive, forget, HISTORY_MAX, endOf, endedEarly, status, stats, backup,
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },
