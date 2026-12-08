@@ -515,11 +515,20 @@
         const idx = state.history.indexOf(j);
         if (idx < 0) return;
         OT.forget(state, id, now()); persist(); renderAll();
+        const still = undoGuard();
         UI.toast('Đã xóa một hành trình khỏi lịch sử.', { action: { label: 'Hoàn tác', run: () => {
+            if (!still()) { UI.toast('Không thể hoàn tác vì dữ liệu đã bị xóa hoặc tài khoản đã thay đổi.', { type: 'info' }); return; }
             if (!state.history.some((h) => h.challenge.id === id)) { OT.unforget(state, j, idx, now()); persist(); renderAll(); }
             UI.toast('Đã khôi phục hành trình.');
         } } });
     });
+
+    // For "Hoàn tác": false once the data was deleted as a whole ("Xóa toàn bộ" here, in another
+    // tab or on another device), the account was signed out or changed.
+    function undoGuard() {
+        const ep = OT.epoch(), wiped = state.wipedAt;
+        return () => OT.epoch() === ep && state.wipedAt === wiped;
+    }
 
     function renderAll() {
         renderWelcome(); renderJourney(); renderLog(); renderSummary(); renderHistory();
@@ -766,8 +775,10 @@
         const next = neighbourOf(id);
         state.checkins.splice(idx, 1); OT.markDeleted(state, id, now()); persist(); renderAll();
         focusEntry(null, next);
+        const still = undoGuard();
         UI.toast('Đã xóa một bản ghi.', { action: { label: 'Hoàn tác', run: () => {
             // only restore into the same journey (not one started or wiped in the meantime)
+            if (!still()) { UI.toast('Không thể hoàn tác vì dữ liệu đã bị xóa hoặc tài khoản đã thay đổi.', { type: 'info' }); return; }
             if (!state.challenge || state.challenge.id !== cid) { UI.toast('Không thể hoàn tác vì hành trình đã thay đổi.', { type: 'info' }); return; }
             if (!state.checkins.some((x) => x.id === e.id)) { state.checkins.splice(Math.min(idx, state.checkins.length), 0, e); OT.markRestored(state, e.id, now()); persist(); renderAll(); }
             focusEntry(e.id, null, true); // the toast button that had focus is being hidden

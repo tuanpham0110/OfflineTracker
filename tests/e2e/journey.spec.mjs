@@ -123,7 +123,7 @@ test.describe('delete and undo', () => {
         expect(newId).not.toBe('c1');
 
         await page.locator('#toast-action').click();
-        await expect(toast(page)).toHaveText('Không thể hoàn tác vì hành trình đã thay đổi.');
+        await expect(toast(page)).toContainText('Không thể hoàn tác');
         const s = await stored(page);
         expect(s.challenge.id).toBe(newId);
         expect(s.checkins).toHaveLength(0);

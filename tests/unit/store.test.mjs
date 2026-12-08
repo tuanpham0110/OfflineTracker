@@ -441,6 +441,22 @@ describe('load / save with broken or blocked storage', () => {
         assert.deepEqual(OT.load(), OT.blank());
     });
 
+    test('epoch: changes when the data is deleted here or in another tab, not on other changes', () => {
+        const listeners = [];
+        const ls = memoryStorage();
+        const OT = loadOT(['store'], { localStorage: ls, addEventListener: (t, f) => { if (t === 'storage') listeners.push(f); } });
+        const e0 = OT.epoch();
+        OT.save({ ...OT.blank(), challenge: challenge() });
+        listeners.forEach((f) => f({ key: KEY, newValue: '{}' }));
+        assert.equal(OT.epoch(), e0, 'a save in another tab is not a deletion');
+        listeners.forEach((f) => f({ key: KEY, newValue: null }));
+        assert.equal(OT.epoch(), e0 + 1);
+        listeners.forEach((f) => f({ key: null, newValue: null }));
+        assert.equal(OT.epoch(), e0 + 2);
+        OT.wipe();
+        assert.equal(OT.epoch(), e0 + 3);
+    });
+
     test('wipe() removes the data and every backup, nothing else', () => {
         const ls = memoryStorage({ [KEY]: '{}', [KEY + ':corrupt:1']: 'a', [KEY + ':corrupt:2']: 'b', other: 'keep' });
         loadOT(['store'], { localStorage: ls }).wipe();

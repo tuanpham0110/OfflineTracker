@@ -78,6 +78,9 @@
     // true while `memory` is newer than what localStorage holds (the last save failed, e.g. storage
     // full): load() then reads memory, so a failed save never loses this session's changes.
     let unsaved = false;
+    // +1 whenever the data is deleted as a whole (wipe() here, or in another tab) or replaced by
+    // another account's: an "Hoàn tác" offered before must not write old data back.
+    let epoch = 0;
     // Set when the saved JSON could not be read: { backupKey, at }. While the backup
     // could not be written, saving is refused so the unreadable original is never overwritten.
     let corrupted = null;
@@ -225,6 +228,7 @@
 
     // "Delete all data" also removes backups of unreadable data.
     function wipe() {
+        epoch++;
         memory = null;
         unsaved = false;
         corrupted = null;
@@ -241,6 +245,7 @@
     if (typeof window.addEventListener === 'function') {
         window.addEventListener('storage', (e) => {
             if (e.key === KEY || e.key === null) { memory = null; unsaved = false; }
+            if ((e.key === KEY || e.key === null) && e.newValue == null) epoch++; // removed: "Xóa toàn bộ" or sign-out there
         });
     }
 
@@ -427,5 +432,7 @@
         // null, or { backupKey, at } when saved data could not be read (backupKey null = backup failed, saving disabled)
         corruption: () => (corrupted ? { backupKey: corrupted.backupKey, at: corrupted.at } : null),
         dismissCorruption: () => { if (!readOnly) corrupted = null; },
+        epoch: () => epoch,
+        newEpoch: () => { epoch++; },
     };
 })();

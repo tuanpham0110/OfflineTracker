@@ -70,6 +70,29 @@ test('view, export and delete (with undo) a past journey', async ({ page }) => {
     expect((await stored(page)).history.map((h) => h.challenge.id)).toEqual(['newer', 'old']);
 });
 
+test('"Hoàn tác" after another tab deleted everything does not write the data back', async ({ page, context }) => {
+    const data = { version: 1, challenge: null, checkins: [], reflection: { q1: '', q2: '', q3: '', q4: '' }, history: [past('old', 10), past('newer', 3)] };
+    await openWith(page, '#history', data);
+    const cards = page.locator('#history-list [data-hist]');
+    await cards.first().click();
+    await page.waitForSelector('#dlg-history[open]', { state: 'attached' });
+    await settle(page);
+    await page.locator('#hs-delete').click();
+    await confirmYes(page);
+    await expect(page.locator('#toast-action')).toHaveText('Hoàn tác');
+
+    const other = await context.newPage();
+    await other.goto('./#log');
+    await other.locator('[data-action="wipe"]').click();
+    await confirmYes(other);
+    await expect.poll(() => stored(page)).toBeNull();
+
+    await page.locator('#toast-action').click();
+    await expect(page.locator('#toast-text')).toContainText('Không thể hoàn tác');
+    expect(await stored(page)).toBeNull();
+    await expect(cards).toHaveCount(0);
+});
+
 test('empty history shows a call to action', async ({ page }) => {
     await openWith(page, '#history');
     await expect(page.locator('#history-list .empty')).toContainText('Chưa có hành trình nào');

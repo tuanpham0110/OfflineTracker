@@ -106,6 +106,7 @@ async function onUser(u) {
     const was = user;
     user = u;
     session++;
+    if ((was && was.uid) !== (u && u.uid)) OT.newEpoch(); // another account: no "Hoàn tác" into it
     root.classList.toggle('signed-in', !!u);
     render();
     if (u && (!was || was.uid !== u.uid)) {
