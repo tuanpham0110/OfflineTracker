@@ -459,7 +459,7 @@
         } else {
             let total = 0, ci = 0, notOpened = 0;
             all.forEach((j) => { const f = journeyFacts(j); total += f.dur; ci += f.s.total; notOpened += f.s.notOpened; });
-            $('#history-stats').innerHTML = `<div class="stats">
+            $('#history-stats').innerHTML = `<div class="stats stats--4">
                 ${UI.stat(all.length, 'Hành trình đã hoàn thành', { primary: true })}
                 ${UI.stat(fmt.duration(total), 'Tổng thời gian tạm rời mạng xã hội', { text: true })}
                 ${UI.stat(ci, 'Tổng số lần check-in')}

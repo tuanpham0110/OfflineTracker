@@ -282,6 +282,7 @@ function render() {
     $('#data-where').textContent = u
         ? 'Nhật ký nằm trên trình duyệt này và được đồng bộ vào tài khoản của bạn (chỉ bạn đọc được). Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.'
         : 'Nhật ký chỉ nằm trên trình duyệt này, không gửi lên máy chủ nào. Website không phát hiện hay xác minh việc bạn mở ứng dụng; mọi số liệu đều do bạn tự ghi.';
+    $('#footer-data').textContent = u ? 'Dữ liệu được đồng bộ với tài khoản của bạn' : 'Dữ liệu chỉ lưu trên thiết bị của bạn';
     $('#drawer-foot').textContent = u ? 'Nhật ký được đồng bộ với tài khoản của bạn.' : 'Không bắt buộc tài khoản. Khi chưa đăng nhập, nhật ký chỉ lưu trên trình duyệt này.';
     // dialog
     $('#ac-out').hidden = !!u;

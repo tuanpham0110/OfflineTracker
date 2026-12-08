@@ -108,7 +108,7 @@ tests/                  Kiểm thử: unit/ (node:test), e2e/ (Playwright + axe)
 ## Chuẩn giao diện
 
 - **Font:** font hệ thống giống Facebook: `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif` (Windows: Segoe UI, Mac/iPhone: San Francisco, Android: Roboto; cả ba đủ dấu tiếng Việt). Không phải tải font nào. Thang cỡ cố định `--fs-xs … --fs-3xl`.
-- **Màu:** chỉ 6 mã trong brief, khai báo ở `:root`. Riêng viền ô nhập và chip dùng `--control` (màu `--deep` ở độ đậm 60%) để đạt tương phản 3:1 theo WCAG 1.4.11.
+- **Màu:** 6 mã trong brief, cộng nền xám kiểu Facebook (`--bg` #F0F2F5, `--fill`, `--hair`) và gradient `--grad`/`--grad-deep` (chữ `--soft` trên `--grad-deep` vẫn đạt 4.5:1), khai báo ở `:root`. Thẻ trắng dùng bóng `--shadow-sm` thay cho viền. Riêng viền ô nhập và chip dùng `--control` (màu `--deep` ở độ đậm 60%) để đạt tương phản 3:1 theo WCAG 1.4.11.
 - **Khoảng cách:** lưới 4px (`--s1 … --s16`), vùng chạm tối thiểu 44–48px.
 - **Thiết kế di động ở 390px**, kiểm tra thêm 360px, 768px, 1366px: không có thanh cuộn ngang.
 - **Component:** mỗi phần lặp lại (nút, thẻ, thống kê, trạng thái trống, mục nhật ký, form chọn, thông báo, sheet) có đúng một khối CSS và một hàm trong `js/ui.js` (riêng mục nhật ký `entry()` nằm trong `js/app.js`). Thêm giao diện mới thì dùng lại các lớp `.btn`, `.btn--secondary`, `.card`, `.stat`, `.empty`, `.alert`… thay vì viết CSS riêng.
