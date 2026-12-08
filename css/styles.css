@@ -151,10 +151,16 @@ img, svg { display: block; max-width: 100%; }
     .desk-nav a[aria-current="page"] { background: var(--ice); color: var(--blue); }
     .desk-nav .n { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 800; } /* --soft was 1.4:1 on white */
     .desk-nav a[aria-current="page"] .n { color: var(--blue); }
+    .desk-nav svg { width: 16px; height: 16px; }
+}
+/* 960–1199px: five links + timer chip only fit without the step numbers */
+@media (min-width: 960px) and (max-width: 1199px) {
+    .desk-nav .n { display: none; }
+    .desk-nav a { padding: 0 12px; }
 }
 
 /* 5.2 Bottom tab bar (phones/tablets) */
-.tabbar { position: fixed; inset: auto 0 0 0; z-index: 40; background: var(--white); border-top: var(--line); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar { position: fixed; inset: auto 0 0 0; z-index: 40; background: var(--white); border-top: var(--line); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); }
 .tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: var(--tabbar-h); color: var(--ink-2); font-size: 12px; font-weight: 600; text-decoration: none; }
 .tabbar svg { width: 22px; height: 22px; }
 .tabbar a[aria-current="page"] { color: var(--blue); }
@@ -178,6 +184,8 @@ img, svg { display: block; max-width: 100%; }
 .navlist a[aria-current="page"] .n { background: var(--blue); border-color: var(--blue); color: var(--white); }
 .navlist small { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--ink-2); }
 .navlist svg { width: 20px; height: 20px; color: var(--blue); flex: none; }
+.navlist .n svg { width: 16px; height: 16px; }
+.navlist a[aria-current="page"] .n svg { color: var(--white); }
 .drawer__foot { padding: var(--s4); border-top: var(--line); font-size: var(--fs-xs); color: var(--ink-2); }
 
 /* 5.4 Breadcrumb + step meter */
@@ -492,6 +500,21 @@ body.has-fab { padding-bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset
 .export { display: grid; gap: var(--s3); }
 @media (min-width: 640px) { .export { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .export .btn { justify-content: flex-start; text-align: left; }
+
+/* History */
+.hists { display: grid; gap: var(--s3); }
+@media (min-width: 760px) { .hists { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hist { display: flex; flex-direction: column; gap: var(--s2); width: 100%; height: 100%; text-align: left; color: var(--slate); text-decoration: none; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s var(--ease); }
+.hist:hover { border-color: var(--blue); box-shadow: var(--shadow); transform: translateY(-2px); }
+.hist__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.hist__date { font-weight: 800; color: var(--deep); font-size: var(--fs-lg); }
+.hist__when, .hist__meta { font-size: var(--fs-sm); color: var(--ink-2); }
+.hist__nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); padding-block: var(--s2); }
+.hist__nums span { display: flex; flex-direction: column; font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600; }
+.hist__nums b { font-size: var(--fs-lg); color: var(--deep); font-weight: 800; font-variant-numeric: tabular-nums; }
+.facts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.entry--ro { grid-template-columns: 52px minmax(0, 1fr) !important; }
+.sheet__foot--wrap { flex-wrap: wrap; }
 
 /* State page (empty/locked) */
 .state { max-width: 620px; margin: clamp(24px, 8vw, 88px) auto; text-align: center; }

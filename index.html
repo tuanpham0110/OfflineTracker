@@ -28,7 +28,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/open-sans-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/open-sans-vietnamese-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css?v=caf61c55">
+<link rel="stylesheet" href="css/styles.css?v=4eff998c">
 <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -45,9 +45,9 @@
 }
 </script>
 <script src="js/store.js?v=19e01a91" defer></script>
-<script src="js/ui.js?v=967c88ec" defer></script>
-<script src="js/export.js?v=fc30eadb" defer></script>
-<script src="js/app.js?v=0f5c04b6" defer></script>
+<script src="js/ui.js?v=a7b4acb2" defer></script>
+<script src="js/export.js?v=8612108b" defer></script>
+<script src="js/app.js?v=77ceda23" defer></script>
 </head>
 <body>
 <a class="skip" href="#main" data-skip>Bỏ qua tới nội dung chính</a>
@@ -66,6 +66,7 @@
             <a href="#journey" data-nav="journey"><span class="n">02</span>Hành trình</a>
             <a href="#log" data-nav="log"><span class="n">03</span>Nhật ký</a>
             <a href="#summary" data-nav="summary"><span class="n">04</span>Tổng kết</a>
+            <a href="#history" data-nav="history"><i data-icon="history"></i>Lịch sử</a>
         </nav>
         <button class="icon-btn menu-btn" type="button" id="menu-btn" aria-controls="drawer" aria-expanded="false" aria-label="Mở menu"><i data-icon="menu"></i></button>
     </div>
@@ -101,6 +102,7 @@
                     <li><a href="#journey" data-nav="journey"><span class="n">02</span><span>Hành trình 24 giờ<small id="drawer-journey-sub">Đồng hồ và check-in nhanh</small></span></a></li>
                     <li><a href="#log" data-nav="log"><span class="n">03</span><span>Nhật ký trải nghiệm<small>Thống kê, biểu đồ, dòng thời gian</small></span></a></li>
                     <li><a href="#summary" data-nav="summary"><span class="n">04</span><span>Tổng kết 24 giờ<small>Phản tư và tải nhật ký</small></span></a></li>
+                    <li><a href="#history" data-nav="history"><span class="n"><i data-icon="history"></i></span><span>Lịch sử hành trình<small>Xem lại những lần thử thách trước</small></span></a></li>
                 </ul>
             </div>
             <div class="drawer__group">
@@ -414,6 +416,27 @@
 
     <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển bước">
         <a href="#log"><i data-icon="arrowLeft"></i><span><small>Bước 3</small><strong>Nhật ký trải nghiệm</strong></span></a>
+        <a class="is-next" href="#history"><span><small>Xem lại</small><strong>Lịch sử hành trình</strong></span><i data-icon="arrow"></i></a>
+    </nav></div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section class="page" id="page-history" data-page="history" aria-labelledby="history-title">
+    <div class="wrap page-head">
+        <p class="kicker">MY OFFLINE HISTORY</p>
+        <h1 class="t-h1" id="history-title">LỊCH SỬ HÀNH TRÌNH</h1>
+        <p class="t-lead">Mỗi lần bắt đầu hành trình mới, hành trình trước được cất vào đây cùng toàn bộ check-in và phần tự phản tư.</p>
+    </div>
+    <section class="wrap" aria-label="Tổng quan các hành trình"><div id="history-stats"></div></section>
+    <section class="band" aria-labelledby="history-list-title">
+        <div class="wrap">
+            <h2 class="t-h2 mb-16" id="history-list-title">Các hành trình của bạn</h2>
+            <div id="history-list"></div>
+        </div>
+    </section>
+    <div class="wrap band--tight"><nav class="pager" aria-label="Chuyển trang">
+        <a href="#summary"><i data-icon="arrowLeft"></i><span><small>Bước 4</small><strong>Tổng kết 24 giờ</strong></span></a>
+        <a class="is-next" href="#welcome"><span><small>Bắt đầu</small><strong>Hành trình mới</strong></span><i data-icon="arrow"></i></a>
     </nav></div>
 </section>
 </main>
@@ -433,6 +456,7 @@
                     <li><a href="#journey">02 · Hành trình 24 giờ</a></li>
                     <li><a href="#log">03 · Nhật ký trải nghiệm</a></li>
                     <li><a href="#summary">04 · Tổng kết</a></li>
+                    <li><a href="#history">Lịch sử hành trình</a></li>
                 </ul>
             </nav>
             <nav aria-label="Thông tin">
@@ -454,6 +478,7 @@
     <a href="#journey" data-nav="journey"><i data-icon="clock"></i>Hành trình<span class="live" id="tab-live" hidden></span></a>
     <a href="#log" data-nav="log"><i data-icon="book"></i>Nhật ký</a>
     <a href="#summary" data-nav="summary"><i data-icon="flag"></i>Tổng kết</a>
+    <a href="#history" data-nav="history"><i data-icon="history"></i>Lịch sử</a>
 </nav>
 
 <button class="btn btn--lg fab" type="button" data-action="open-checkin" id="fab"><i data-icon="plus"></i>GHI NHẬN MỘT LẦN THÔI THÚC</button>
@@ -490,6 +515,23 @@
         <div class="sheet__foot">
             <button class="btn btn--danger" type="button" id="dt-delete"><i data-icon="trash"></i>Xóa</button>
             <button class="btn" type="button" id="dt-edit"><i data-icon="pencil"></i>Chỉnh sửa</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Past journey -->
+<dialog id="dlg-history" aria-labelledby="hs-title" aria-describedby="hs-sub">
+    <div class="sheet">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <div class="sheet__head">
+            <div><h2 class="sheet__title" id="hs-title">Hành trình</h2><p class="sheet__sub" id="hs-sub"></p></div>
+            <button class="icon-btn" type="button" data-close aria-label="Đóng"><i data-icon="x"></i></button>
+        </div>
+        <div class="sheet__body" id="hs-body" tabindex="0" role="region" aria-labelledby="hs-title"></div>
+        <div class="sheet__foot sheet__foot--wrap">
+            <button class="btn btn--danger" type="button" id="hs-delete"><i data-icon="trash"></i>Xóa</button>
+            <button class="btn btn--secondary" type="button" id="hs-json"><i data-icon="download"></i>JSON</button>
+            <button class="btn" type="button" id="hs-pdf"><i data-icon="file"></i>Tải PDF</button>
         </div>
     </div>
 </dialog>

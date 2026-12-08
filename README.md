@@ -63,7 +63,7 @@ Script từ chối URL không hợp lệ, không phải `https://`, trỏ tới 
 ## Cấu trúc
 
 ```
-index.html              4 trang: #welcome, #journey, #log, #summary (+ menu, breadcrumb, tab bar)
+index.html              4 bước: #welcome, #journey, #log, #summary + trang #history (+ menu, breadcrumb, tab bar)
 css/styles.css          Design system: token → component → trang (xem mục lục đầu file)
 js/store.js             Danh sách lựa chọn, lưu trữ localStorage, tính thống kê
 js/ui.js                Component dùng chung: icon, stat, fact, empty, state, bars, cols,
@@ -134,7 +134,8 @@ npm run test:all     # sync:check + cả hai
 
 ## Dữ liệu
 
-- Khóa localStorage: `offline-tracker:v1`. Gồm `challenge` (startAt/endAt dạng timestamp), `checkins` (mỗi bản ghi có `id` UUID và `ts` riêng), `reflection`.
+- Khóa localStorage: `offline-tracker:v1`. Gồm `challenge` (startAt/endAt dạng timestamp), `checkins` (mỗi bản ghi có `id` UUID và `ts` riêng), `reflection` và `history`.
+- **Lịch sử:** khi bấm "Bắt đầu hành trình mới", hành trình hiện tại (kèm check-in và phản tư) được chuyển vào `history` bằng `OT.archive()` thay vì bị xóa. Hành trình đang chạy được đóng tại thời điểm đó (tính là kết thúc sớm); hành trình mới hẹn giờ, chưa bắt đầu thì bị bỏ. Giữ tối đa `HISTORY_MAX` (100) hành trình, mới nhất trước. Trang `#history` cho xem lại, tải PDF/JSON hoặc xóa từng hành trình. "Tải dữ liệu (JSON)" xuất cả lịch sử. Dữ liệu cũ không có `history` vẫn đọc được.
 - Đồng hồ luôn tính từ timestamp đã lưu, nên tải lại trang, đóng trình duyệt hay khóa máy đều không làm lệch giờ.
 - Nếu dữ liệu đã lưu bị hỏng (JSON không đọc được), app **không ghi đè**: bản gốc được chép sang khóa `offline-tracker:v1:corrupt:<timestamp>`, banner báo cho người dùng và có nút tải bản gốc về. Nếu không chép được (bộ nhớ đầy), app tạm ngừng lưu cho tới khi người dùng xóa dữ liệu. "Xóa toàn bộ dữ liệu" xóa cả các bản sao lưu này.
 - Giá trị lựa chọn (`app`, `context`, `feeling`, `choice`, `hardest`) được đối chiếu với danh sách trong `js/store.js` khi đọc; giá trị lạ được thay bằng mặc định.

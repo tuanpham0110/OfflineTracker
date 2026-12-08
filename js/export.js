@@ -414,9 +414,14 @@
         return new Blob(parts, { type: 'application/pdf' });
     }
 
+    // The current journey plus, for a full backup, every past journey in history.
     function journalJSON(state) {
-        const out = {
-            app: 'OFFLINE TRACKER', exportedAt: new Date().toISOString(),
+        const out = { app: 'OFFLINE TRACKER', exportedAt: new Date().toISOString(), ...journeyJSON(state) };
+        if (Array.isArray(state.history) && state.history.length) out.history = state.history.map(journeyJSON);
+        return new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+    }
+    function journeyJSON(state) {
+        return {
             challenge: state.challenge ? {
                 ...state.challenge,
                 startISO: new Date(state.challenge.startAt).toISOString(),
@@ -429,7 +434,6 @@
             })),
             reflection: OT.REFLECTIONS.map((q, i) => ({ question: q, answer: state.reflection['q' + (i + 1)] || '' })),
         };
-        return new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
     }
 
     // ---------- delivering a file ----------
