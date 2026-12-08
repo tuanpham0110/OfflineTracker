@@ -145,6 +145,20 @@ describe('history', () => {
         assert.equal(OT.sanitize({ history: many }).history.length, OT.HISTORY_MAX);
     });
 
+    test('over HISTORY_MAX: the newest are kept, wherever they are in the list', () => {
+        const many = Array.from({ length: OT.HISTORY_MAX + 5 }, (_, i) => done('j' + i, (i + 1) * 30 * H));
+        const kept = OT.sanitize({ history: many }).history.map((h) => h.challenge.id);
+        assert.equal(kept[0], 'j' + (OT.HISTORY_MAX + 4), 'the newest, last in the input');
+        assert.ok(!kept.includes('j0') && !kept.includes('j4'), 'the oldest go');
+        // merge: the other side's newest journey is not the one dropped
+        const a = OT.sanitize({ history: many.slice(0, OT.HISTORY_MAX), updatedAt: 9 });
+        const b = OT.sanitize({ history: [done('newest', 10000 * H)], updatedAt: 1 });
+        const m = OT.merge(a, b, 20000 * H);
+        assert.equal(m.history.length, OT.HISTORY_MAX);
+        assert.equal(m.history[0].challenge.id, 'newest');
+        assert.ok(!m.history.some((h) => h.challenge.id === 'j0'));
+    });
+
     test('archive: a finished journey moves into history, the rest starts blank', () => {
         const st = { ...OT.blank(), challenge: challenge({ id: 'c1' }), checkins: [checkin()], reflection: { q1: 'x', q2: '', q3: '', q4: '' }, history: [done('old', 0)] };
         const next = OT.archive(st, 1000 + 30 * H);

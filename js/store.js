@@ -103,9 +103,8 @@
                 if (!j.challenge || seen.has(j.challenge.id)) continue;
                 seen.add(j.challenge.id);
                 b.history.push({ challenge: j.challenge, checkins: j.checkins, reflection: j.reflection, archivedAt: Number.isFinite(h.archivedAt) ? h.archivedAt : endOf(j.challenge) });
-                if (b.history.length >= HISTORY_MAX) break;
             }
-            b.history.sort((x, y) => y.challenge.startAt - x.challenge.startAt);
+            tidyHistory(b.history); // sort first, then keep the newest HISTORY_MAX
         }
         // when this state was last changed (set by save()); used to sync with an account
         if (d && typeof d === 'object' && Number.isFinite(d.updatedAt)) b.updatedAt = d.updatedAt;

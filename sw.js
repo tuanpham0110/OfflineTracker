@@ -1,12 +1,12 @@
 /* OFFLINE TRACKER service worker — caches the app shell so it opens without a connection.
    Journal data never passes through here: it stays in the browser's localStorage.
    CACHE and the ?v= values below are written by `npm run sync` (tools/sync.mjs): do not edit them by hand. */
-const CACHE = 'offline-tracker-341d3919c5';
+const CACHE = 'offline-tracker-f4d8cd2a7a';
 const SHELL = [
     './',
     './index.html',
     './css/styles.css?v=7db6509f',
-    './js/store.js?v=abec2a47',
+    './js/store.js?v=1ad0781c',
     './js/ui.js?v=f94bd1ae',
     './js/export.js?v=68a616db',
     './js/firebase-config.js?v=83ceb911',
